@@ -1,0 +1,19 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+test = "test"
+script = "script"
+# The upstream pool is pinned to 0.8.36 (TacitEvmPool.sol `pragma solidity 0.8.36`). GasKillerSDK needs ^0.8.27.
+solc_version = "0.8.36"
+via_ir = true
+optimizer = true
+optimizer_runs = 200
+bytecode_hash = "none"
+cbor_metadata = false
+# GasKillerSDK's TransitionGuard needs EIP-1153 (transient storage); Sepolia has it.
+evm_version = "cancun"
+fs_permissions = [{ access = "read", path = "./test/fixtures" }, { access = "read-write", path = "./deployments" }]
+
+[rpc_endpoints]
+sepolia = "${SEPOLIA_RPC_URL}"

@@ -1,0 +1,14 @@
+{
+  "name": "tacit-gk",
+  "private": true,
+  "type": "module",
+  "description": "Tacit's private ETH pool with Gas Killer settlement, on Sepolia",
+  "scripts": {
+    "e2e": "node client/e2e-sepolia.mjs"
+  },
+  "dependencies": {
+    "poseidon-lite": "^0.3.0",
+    "snarkjs": "0.7.6",
+    "viem": "^2.21.0"
+  }
+}

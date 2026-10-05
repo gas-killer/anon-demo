@@ -1,0 +1,4 @@
+forge-std/=lib/forge-std/src/
+solady/=lib/solady/src/
+gas-killer-sdk/=lib/solidity-sdk/src/
+@openzeppelin/contracts/=lib/solidity-sdk/lib/openzeppelin-contracts/contracts/

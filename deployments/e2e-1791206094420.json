@@ -1,0 +1,74 @@
+[
+ {
+  "label": "1. alice shields 2 units",
+  "path": "direct",
+  "hash": "0x8f073b7ba6dc0544e27d2ed24335d278d39c56b9e20dd69d9e9161e502ae0272",
+  "gas": "385867",
+  "fee": "386912487343150",
+  "secs": 47.674
+ },
+ {
+  "label": "2. alice shields 1 unit",
+  "path": "direct",
+  "hash": "0xd90d4c30d660cb270318e7a905d347626fc0da5b3f59df7771238336eaf48234",
+  "gas": "385891",
+  "fee": "433426257359920",
+  "secs": 45.457
+ },
+ {
+  "label": "3. alice pays bob 1 unit privately",
+  "path": "direct",
+  "hash": "0x59f08e31f97d7584f6aad313fc557ed27c53c420ac38f76a102abf7e87d3ad00",
+  "gas": "384428",
+  "fee": "385419492094208",
+  "secs": 24.062
+ },
+ {
+  "label": "4. alice pays bob 1 unit privately",
+  "path": "gk",
+  "hash": "0x34697f2835af7a618a8301d644f2b46a8d44834580eb6ca67bf96aba3a896c16",
+  "gas": "150285",
+  "fee": "159323299352385",
+  "secs": 34.66
+ },
+ {
+  "label": "5a. bob withdraws 1/2 unit to a fresh address",
+  "path": "gk",
+  "hash": "0x518440fbd1c5d181c089789b655cd9897192ce70fbe70dff7d4412a349bd4364",
+  "gas": "192845",
+  "fee": "213458485724995",
+  "secs": 35.014
+ },
+ {
+  "label": "5b. bob withdraws 1/4 unit to another fresh address",
+  "path": "direct",
+  "hash": "0xd2ffffa5862ba6343f1975e1fca32265507e8a9adc2a1828953626bbf3ccd595",
+  "gas": "420518",
+  "fee": "430621079095242",
+  "secs": 23.729
+ },
+ {
+  "label": "6. alice sweeps her private ETH address via the router",
+  "path": "direct",
+  "hash": "0xadd2973d5e189290a5b2fd5a43fb47d7b65e4830e6808a2e7c09e4e4c461ed6a",
+  "gas": "506345",
+  "fee": "507221839155535",
+  "secs": 34.043
+ },
+ {
+  "label": "7. alice withdraws 0.001500 ETH to the funder",
+  "path": "gk",
+  "hash": "0xbecbe6ffaf2801e435320b817ecbfe35e4d6864992b3287cbea368229852936c",
+  "gas": "131443",
+  "fee": "136804301158733",
+  "secs": 35.82
+ },
+ {
+  "label": "7. bob withdraws 0.001250 ETH to the funder",
+  "path": "gk",
+  "hash": "0x2648f70903923099aea8ca7dfc89db223a416d3d8bb4a2a3d3e16fe7783d5dc8",
+  "gas": "131407",
+  "fee": "146707178379977",
+  "secs": 25.182
+ }
+]

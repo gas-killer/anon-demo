@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Fetches the pinned dependencies into lib/ (gitignored).
+set -euo pipefail
+cd "$(dirname "$0")"
+TACIT_COMMIT=39f13cc47f8a6ffd1a2746143b64580860de5fbb   # src-company/tacit
+GK_SDK_COMMIT=8b57a74                                   # gas-killer/solidity-sdk
+
+[ -d lib/forge-std ] || git clone -q --depth 1 --branch v1.16.1 https://github.com/foundry-rs/forge-std lib/forge-std
+[ -d lib/solady ]    || git clone -q --depth 1 --branch v0.1.26 https://github.com/Vectorized/solady lib/solady
+if [ ! -d lib/solidity-sdk ]; then
+  git clone -q https://github.com/gas-killer/solidity-sdk lib/solidity-sdk
+  git -C lib/solidity-sdk checkout -q "$GK_SDK_COMMIT"
+  git -C lib/solidity-sdk submodule update -q --init --depth 1 lib/openzeppelin-contracts
+fi
+if [ ! -d lib/tacit/dapp ]; then
+  # The client half of Tacit: the wallet library, prover and ceremony artifacts.
+  tmp=$(mktemp -d)
+  git clone -q --filter=blob:none --no-checkout https://github.com/src-company/tacit "$tmp"
+  git -C "$tmp" checkout -q "$TACIT_COMMIT" -- dapp worker-relay/src/lib/evm-pool-keeper-prover.js LICENSE
+  mkdir -p lib/tacit && cp -r "$tmp/dapp" "$tmp/worker-relay" "$tmp/LICENSE" lib/tacit/
+  rm -rf "$tmp"
+fi
+echo "lib/ ready"
