@@ -23,7 +23,7 @@ API can refuse a payment but cannot change one, and it never sees the user's key
 
 ## What the build changes
 
-`node build.mjs` writes `public/index.html` from `upstream/page.html` with named patches, each applied by exact match
+`npm run page` (node build.mjs) writes `public/index.html` from `upstream/page.html` with named patches, each applied by exact match
 (the build fails if upstream moved), then re-pins the page's script in its Content-Security-Policy. Among them:
 
 - Sepolia only, with this repo's pool, router and verifier; the relay is `/api/relay`, pinned to our relayer, fee 0.

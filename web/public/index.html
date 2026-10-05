@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XSFTPEGeMvRsqgngSEugUjA4uB7QNED/qBpnJwdsfV0=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R4pA2O0x1bwAgm+pMXU6ijMMsZYN6zGi08PniOt6EFo=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Private ETH · Gas Killer</title>
@@ -1495,7 +1495,7 @@ const topicOf = (a) => '0x' + a.slice(2).toLowerCase().padStart(64, '0');
 
 // Each chain's relay address and the most a relayed spend may pay it. A quote is signed into the proof, so one from
 // another chain or pool, from an unexpected address, or above the ceiling is refused before anything is signed.
-const RELAYERS = { 11155111: '0xD51243749Cdd661363d82995824B2c31bAB7ACb4' };
+const RELAYERS = { 11155111: '0xdaeAA9e4E5e0Cfd245DA8C27C7f80957C166aCfb' };
 const MAX_RELAY_FEE = { 11155111: 2n * 10n ** 15n };
 
 // Stored state is sealed under keys from the view scalar: "enc1:" ‖ hex(nonce16 ‖ ciphertext ‖ tag16), a keccak

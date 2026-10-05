@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 
 const here = new URL('.', import.meta.url);
 const dep = JSON.parse(readFileSync(new URL('../deployments/11155111.json', here), 'utf8'));
-const RELAYER = process.env.RELAYER_ADDRESS || '0xD51243749Cdd661363d82995824B2c31bAB7ACb4';
+const RELAYER = process.env.RELAYER_ADDRESS || '0xdaeAA9e4E5e0Cfd245DA8C27C7f80957C166aCfb';
 let page = readFileSync(new URL('upstream/page.html', here), 'utf8');
 
 const applied = [];
