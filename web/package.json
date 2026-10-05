@@ -1,0 +1,13 @@
+{
+  "name": "tacit-gk-web",
+  "private": true,
+  "type": "module",
+  "description": "anon.wei's page on Sepolia with Gas Killer settlement, and the API that settles for it",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && node dev.mjs"
+  },
+  "dependencies": {
+    "viem": "^2.21.0"
+  }
+}

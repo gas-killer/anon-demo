@@ -1,0 +1,52 @@
+# web: the demo site
+
+anon.wei's page ([ERC8244/dapps](https://github.com/ERC8244/dapps) `tacit-pay/dapp/page.html` @ `31b8c47`, MIT) pointed
+at the Gas Killer fork of Tacit's pool on Sepolia, plus the API that settles for it. Set up like life.gaskiller.xyz: an
+email login, and a server-side relayer that pays the gas.
+
+```
+browser                                   api (Vercel functions)                 chain / Gas Killer
+───────                                   ──────────────────────                 ──────────────────
+email ───────────────────────────────────▶ /api/login  (cookie, newsletter)
+wallet signature → demo key (in the tab)
+shield: proved here, sent by the user's wallet ───────────────────────────────▶ pool.transact (direct)
+send / withdraw: proved here ────────────▶ /api/relay/relay
+                                            checks session, relayer, no ETH in
+                                            simulates ──────────────────────────▶ Sepolia
+                                            POST /tasks, GET /tasks/:id ────────▶ Gas Killer operators sign the diff
+                                            sends verifyAndUpdate, waits ───────▶ pool (≈150–190k gas)
+```
+
+The relay half of Tacit's keeper protocol is all the page needs (`GET /api/relay/quote`, `POST /api/relay/relay`); it
+falls back by itself where the other keeper routes are absent. The proof binds recipient, amount, relayer and fee, so the
+API can refuse a payment but cannot change one, and it never sees the user's key.
+
+## What the build changes
+
+`node build.mjs` writes `public/index.html` from `upstream/page.html` with named patches, each applied by exact match
+(the build fails if upstream moved), then re-pins the page's script in its Content-Security-Policy. Among them:
+
+- Sepolia only, with this repo's pool, router and verifier; the relay is `/api/relay`, pinned to our relayer, fee 0.
+- **A demo identity message.** anon.wei's sign-in message is the same in every Tacit app, so the key it opens controls
+  the user's real Tacit balances. The demo signs a different message, so its keys can never touch real funds.
+- Names (.wei, .eth) are still read on Ethereum mainnet; the mainnet node registry read is off.
+- Gas Killer copy, an email dialog, and a credit line: the page is anon.wei's, the pool is Tacit's, neither runs this copy.
+
+It also writes `api/_config.js`. Both outputs are committed, so the deployed site needs no build step.
+
+## Run locally
+
+```bash
+npm install
+cp .env.example .env      # GK_API_KEY, RELAYER_PRIVATE_KEY, RELAYER_ADDRESS, SESSION_SECRET (PARAGRAPH_API_KEY optional)
+npm run dev               # http://localhost:5190
+```
+
+Without a wallet extension, set `DEV_WALLET_KEY` (a throwaway Sepolia key) and paste `dev/wallet.js` into the console:
+the page then finds a test wallet. Both exist only in `dev.mjs`, never in the deployed site.
+
+## Deploy (Vercel)
+
+Project root `web/`, no build command, output `public/`. Environment: `GK_API_KEY`, `RELAYER_PRIVATE_KEY`,
+`SEPOLIA_RPC_URL`, `SESSION_SECRET`, `PARAGRAPH_API_KEY`, and Upstash (`UPSTASH_REDIS_REST_URL`/`TOKEN`) so the rate
+limits and the one-at-a-time settlement lock hold across function instances.
