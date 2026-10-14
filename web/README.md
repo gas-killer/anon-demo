@@ -14,7 +14,7 @@ send / withdraw: proved here ────────────▶ /api/relay/
                                             checks session, relayer, no ETH in
                                             simulates ──────────────────────────▶ Sepolia
                                             POST /tasks, GET /tasks/:id ────────▶ Gas Killer operators sign the diff
-                                            sends verifyAndUpdate, waits ───────▶ pool (≈150–190k gas)
+                                            sends verifyAndUpdate, waits ───────▶ pool
 ```
 
 The relay half of Tacit's keeper protocol is all the page needs (`GET /api/relay/quote`, `POST /api/relay/relay`); it
@@ -31,6 +31,10 @@ API can refuse a payment but cannot change one, and it never sees the user's key
   the user's real Tacit balances. The demo signs a different message, so its keys can never touch real funds.
 - Names (.wei, .eth) are still read on Ethereum mainnet; the mainnet node registry read is off.
 - Gas Killer copy, an email dialog, and a credit line: the page is anon.wei's, the pool is Tacit's, neither runs this copy.
+- **Gas, compared.** The relay replies with the gas a settlement used and its estimate for the same transaction sent
+  straight to the pool; the page shows both when a payment lands and in Activity. A "Gas per transaction" card lists
+  each kind of transaction, measured by `npm run e2e` (update `GK_REF` in build.mjs after a new run), priced at
+  mainnet's gas price and Chainlink's ETH/USD read live.
 
 It also writes `api/_config.js`. Both outputs are committed, so the deployed site needs no build step.
 

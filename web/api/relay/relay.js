@@ -5,6 +5,7 @@
 // 2. Checked on chain first (a stale proof is answered 409 { stale } so the page proves again).
 // 3. The Gas Killer router runs it off chain and the operators sign the diff (POST /tasks, GET /tasks/:id).
 // 4. The relayer sends verifyAndUpdate and waits for it, holding the lock so the next settlement builds on this one.
+// 5. The reply carries the gas it used and what the same transaction would take sent straight to the pool.
 //
 // The proof binds recipient, amount, relayer and fee: this endpoint can refuse a payment but cannot change one.
 
@@ -80,13 +81,15 @@ export async function POST(request) {
     const pub = createPublicClient({ chain: sepolia, transport: http(rpcUrl()) });
     const wallet = createWalletClient({ account, chain: sepolia, transport: http(rpcUrl()) });
 
-    const txHash = await withLock(async () => {
+    const settled = await withLock(async () => {
       const height = await pub.getBlockNumber();
       try {
         await pub.call({ account, to: POOL, data, blockNumber: height });
       } catch (e) {
         throw refuse(poolError(e), e);
       }
+      // What the same transaction costs sent straight to the pool, for the page's comparison.
+      const direct = await pub.estimateGas({ account, to: POOL, data, blockNumber: height }).catch(() => null);
 
       const taskId = await gkSubmit({ target: POOL, data, from: account.address, blockHeight: Number(height) });
       const task = await gkWait(taskId);
@@ -111,9 +114,9 @@ export async function POST(request) {
       const receipt = await pub.waitForTransactionReceipt({ hash, timeout: 60_000 }).catch(() => null);
       if (receipt && receipt.status !== 'success') throw new HttpError(502, 'SETTLEMENT_REVERTED', 'The settlement reverted. Try again.');
       console.log(`settled ${hash} for ${email.replace(/(.).*@/, '$1…@')} (task ${taskId}, gas ${receipt?.gasUsed ?? '?'})`);
-      return hash;
+      return { hash, used: receipt?.gasUsed ?? null, direct };
     });
-    return json(200, { txHash });
+    return json(200, { txHash: settled.hash, gas: { used: settled.used == null ? null : String(settled.used), direct: settled.direct == null ? null : String(settled.direct) } });
   } catch (err) {
     return fail(err);
   }

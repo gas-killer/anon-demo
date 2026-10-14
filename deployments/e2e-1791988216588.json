@@ -1,0 +1,74 @@
+[
+ {
+  "label": "1. alice shields 2 units",
+  "path": "direct",
+  "hash": "0x1b1eb4af47b3d60c0aab7e77501457fe1b77ae66e454db07c1fde4fce5ed21b7",
+  "gas": "671915",
+  "fee": "671926422555",
+  "secs": 92.086
+ },
+ {
+  "label": "2. alice shields 1 unit",
+  "path": "direct",
+  "hash": "0x27596b4248d7622aaa90a06201653ae4aa6b1c56e8bfcdc620e3bdb8f599cc6b",
+  "gas": "671951",
+  "fee": "671962423167",
+  "secs": 22.353
+ },
+ {
+  "label": "3. alice pays bob 1 unit privately",
+  "path": "direct",
+  "hash": "0x4564a11a980ce9adc26c585a1b6b0a49640d3a9b7d82b0e70b8c14e1d848b930",
+  "gas": "657188",
+  "fee": "657199172196",
+  "secs": 25.05
+ },
+ {
+  "label": "4. alice pays bob 1 unit privately",
+  "path": "gk",
+  "hash": "0x79dce984d137ac671d369a82632a83628e00f2e733da218f6abdea0616763cd5",
+  "gas": "422757",
+  "fee": "422764186869",
+  "secs": 23.771
+ },
+ {
+  "label": "5a. bob withdraws 1/2 unit to a fresh address",
+  "path": "gk",
+  "hash": "0xac968251b4fbc415025634b83c893c7b28692b72cec764a96a040549bb787052",
+  "gas": "633681",
+  "fee": "633691138896",
+  "secs": 23.918
+ },
+ {
+  "label": "5b. bob withdraws 1/4 unit to another fresh address",
+  "path": "direct",
+  "hash": "0x02a0ed61e9aaefac961d56a737cc033c0fe23055ff505d1c087a374fb07ab9df",
+  "gas": "861814",
+  "fee": "861827789024",
+  "secs": 22.738
+ },
+ {
+  "label": "6. alice sweeps her private ETH address via the router",
+  "path": "direct",
+  "hash": "0xee8048def9fb95c09e87b72065df9d75ef25a774fa6a42940bae409347b89a15",
+  "gas": "722447",
+  "fee": "722458559152",
+  "secs": 25.32
+ },
+ {
+  "label": "7. alice withdraws 0.001500 ETH to the funder",
+  "path": "gk",
+  "hash": "0x1aaebd527f4cbf46ea83fc4b9a3944317645320d2b714f02f26350d390f0ecc8",
+  "gas": "318271",
+  "fee": "318276092336",
+  "secs": 21.521
+ },
+ {
+  "label": "7. bob withdraws 0.001250 ETH to the funder",
+  "path": "gk",
+  "hash": "0x0c634b2c843d9260180da1e646ff9f8de69971895fc8943161af09f6417908c2",
+  "gas": "318235",
+  "fee": "318240091760",
+  "secs": 35.508
+ }
+]

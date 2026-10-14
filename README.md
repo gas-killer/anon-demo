@@ -9,7 +9,7 @@ Tacit's private ETH pool ([src-company/tacit](https://github.com/src-company/tac
 ## What changes
 
 Tacit's pool checks a Groth16 proof on chain for every shield, private send and withdrawal. That pairing check is most
-of the ~350–440k gas each one costs. In this fork the pool also inherits `GasKillerSDK`, so the same `transact()` can
+of the ~650–860k gas each one costs on Sepolia today. In this fork the pool also inherits `GasKillerSDK`, so the same `transact()` can
 land two ways:
 
 | Path | Who checks the proof | What lands on chain |
@@ -46,19 +46,24 @@ withdraw-and-call) is Tacit's, unchanged, pointed at this pool. Its calls into t
 
 ### Measured on Sepolia
 
-`npm run e2e` on 5 October 2026: real proofs from Tacit's ceremony key (about 21 s each in Node), real Gas Killer
-operator signatures, Tacit's own wallet library finding every note by scanning.
+`npm run e2e` on 14 October 2026: real proofs from Tacit's ceremony key (about 14 s each in Node), real Gas Killer
+operator signatures, Tacit's own wallet library finding every note by scanning. Run it with
+`SEPOLIA_RPC_URL=https://sepolia.drpc.org`: publicnode has pruned the logs from the pool's deploy block.
 
 | Action | Direct (pool checks the proof) | Through Gas Killer | Saving |
 |---|---|---|---|
-| Private send, with change | 384,428 gas ([tx](https://sepolia.etherscan.io/tx/0x59f08e31f97d7584f6aad313fc557ed27c53c420ac38f76a102abf7e87d3ad00)) | 150,285 gas ([tx](https://sepolia.etherscan.io/tx/0x34697f2835af7a618a8301d644f2b46a8d44834580eb6ca67bf96aba3a896c16)) | 61% |
-| Withdraw, with change | 420,518 gas ([tx](https://sepolia.etherscan.io/tx/0xd2ffffa5862ba6343f1975e1fca32265507e8a9adc2a1828953626bbf3ccd595)) | 192,845 gas ([tx](https://sepolia.etherscan.io/tx/0x518440fbd1c5d181c089789b655cd9897192ce70fbe70dff7d4412a349bd4364)) | 54% |
-| Withdraw everything (no change note) | — | 131,443 gas ([tx](https://sepolia.etherscan.io/tx/0xbecbe6ffaf2801e435320b817ecbfe35e4d6864992b3287cbea368229852936c)) | |
-| Shield | 385,867 gas ([tx](https://sepolia.etherscan.io/tx/0x8f073b7ba6dc0544e27d2ed24335d278d39c56b9e20dd69d9e9161e502ae0272)) | refused, see below | |
-| Receive-box sweep (Tacit's router) | 506,345 gas ([tx](https://sepolia.etherscan.io/tx/0xadd2973d5e189290a5b2fd5a43fb47d7b65e4830e6808a2e7c09e4e4c461ed6a)) | not routed | |
+| Private send, with change | 657,188 gas ([tx](https://sepolia.etherscan.io/tx/0x4564a11a980ce9adc26c585a1b6b0a49640d3a9b7d82b0e70b8c14e1d848b930)) | 422,757 gas ([tx](https://sepolia.etherscan.io/tx/0x79dce984d137ac671d369a82632a83628e00f2e733da218f6abdea0616763cd5)) | 36% |
+| Withdraw to a new address, with change | 861,814 gas ([tx](https://sepolia.etherscan.io/tx/0x02a0ed61e9aaefac961d56a737cc033c0fe23055ff505d1c087a374fb07ab9df)) | 633,681 gas ([tx](https://sepolia.etherscan.io/tx/0xac968251b4fbc415025634b83c893c7b28692b72cec764a96a040549bb787052)) | 26% |
+| Withdraw everything (no change note) | — | 318,271 gas ([tx](https://sepolia.etherscan.io/tx/0x1aaebd527f4cbf46ea83fc4b9a3944317645320d2b714f02f26350d390f0ecc8)) | |
+| Shield | 671,915 gas ([tx](https://sepolia.etherscan.io/tx/0x1b1eb4af47b3d60c0aab7e77501457fe1b77ae66e454db07c1fde4fce5ed21b7)) | refused, see below | |
+| Receive-box sweep (Tacit's router) | 722,447 gas ([tx](https://sepolia.etherscan.io/tx/0xee8048def9fb95c09e87b72065df9d75ef25a774fa6a42940bae409347b89a15)) | not routed | |
 
-From proof to receipt, a Gas Killer spend took 25–36 s, of which the quorum's signing was 2–3 s. Withdrawals paid the
-exact amounts, and the pool ended backed (`balance == owed`).
+The quorum signed each spend in about 2 s. Withdrawals paid the exact amounts, and the pool ended backed
+(`balance == owed`).
+
+Sepolia's Glamsterdam fork repriced gas between 5 and 14 October. Storage writes, which are most of what a settlement
+pays for, now cost more, so the savings shrank. On 5 October the same run measured a send at 384,428 direct and
+150,285 through Gas Killer (61% less), and a withdrawal at 420,518 and 192,845 (54% less).
 
 ### Deposits stay on the direct path
 
@@ -68,8 +73,10 @@ replaying the diff, and that replay doesn't send the deposit's ETH, so the repla
 with no ETH, crediting a note the pool can't pay. A deposit has to carry the user's ETH anyway, so shields go direct;
 private sends and withdrawals are where Gas Killer saves gas.
 
-If the service ever forwards a task's `value` when it replays (and the settler funds `verifyAndUpdate` with it), the
-backing check already makes Gas Killer deposits safe, with no contract change.
+The fix is in two places. gas-killer/gas-analyzer#210 (merged 12 October) replays the diff with the task's value;
+gas-killer/service#489 (draft) renders the payload, and its own gas estimate, with that value too. Once both are
+deployed to testnet, the backing check already makes Gas Killer deposits safe, with no contract change.
+`node client/shield-gk.mjs` tries one shield through Gas Killer; on 14 October it was still refused.
 
 ### Trust model
 
