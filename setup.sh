@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 TACIT_COMMIT=39f13cc47f8a6ffd1a2746143b64580860de5fbb   # src-company/tacit
-GK_SDK_COMMIT=8b57a74                                   # gas-killer/solidity-sdk
+GK_SDK_COMMIT=42fde57                                   # gas-killer/solidity-sdk
 
 [ -d lib/forge-std ] || git clone -q --depth 1 --branch v1.16.1 https://github.com/foundry-rs/forge-std lib/forge-std
 [ -d lib/solady ]    || git clone -q --depth 1 --branch v0.1.26 https://github.com/Vectorized/solady lib/solady

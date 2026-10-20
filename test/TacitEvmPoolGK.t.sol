@@ -182,9 +182,15 @@ contract TacitEvmPoolGKTest is Test {
         d.updates = abi.encode(types, args);
     }
 
+    /// The digest the quorum signs: since solidity-sdk#106 it binds the msg.value a transition is settled with.
+    function _hash(Diff memory d, uint256 value) internal view returns (bytes32) {
+        bytes4 sel = TacitEvmPoolGK.transact.selector;
+        return value == 0 ? pool.getMessageHash(d.transitionIndex, sel, d.updates) : pool.getMessageHashWithValue(d.transitionIndex, sel, d.updates, value);
+    }
+
     function _settle(Diff memory d, uint256 value) internal returns (uint256 gasUsed) {
         bytes4 sel = TacitEvmPoolGK.transact.selector;
-        bytes32 h = pool.getMessageHash(d.transitionIndex, sel, d.updates);
+        bytes32 h = _hash(d, value);
         vm.prank(settler);
         uint256 g = gasleft();
         pool.verifyAndUpdate{value: value}(h, uint32(block.number - 1), d.updates, d.transitionIndex, sel, 0, address(0), new address[](0));
@@ -285,23 +291,33 @@ contract TacitEvmPoolGKTest is Test {
         assertEq(address(pool).balance, pool.owed());
     }
 
-    /// The case the backing check exists for: the quorum signs a deposit as simulated with its msg.value, but anyone
-    /// can submit verifyAndUpdate with any value. Without the check this would credit a note the pool cannot pay.
+    /// A deposit's diff credits ETH, so it must not settle without that ETH. Two locks: the signed digest binds the
+    /// msg.value it was analyzed with (solidity-sdk#106), and the diff ends with checkBacked(), which reverts if the
+    /// pool would owe more than it holds.
     function test_gk_deposit_without_its_eth_reverts() public {
         _deposit(1 ether);
         Tx memory d = _tx([bytes32(0), bytes32(0)], true, address(0), 5 ether, address(0), 0);
         Diff memory s = _sign(_calldata(d), alice, 5 ether);
 
         bytes4 sel = TacitEvmPoolGK.transact.selector;
-        bytes32 h = pool.getMessageHash(s.transitionIndex, sel, s.updates);
+        bytes32 h = _hash(s, 5 ether);
         vm.prank(settler);
-        vm.expectRevert(); // RevertingContext wrapping Unbacked()
+        vm.expectRevert(GasKillerSDK.InvalidSignature.selector);
         pool.verifyAndUpdate{value: 0}(h, uint32(block.number - 1), s.updates, s.transitionIndex, sel, 0, address(0), new address[](0));
 
-        // Short by one wei: still refused.
+        // Short by one wei, or over by one: the signature covers exactly 5 ether.
         vm.prank(settler);
-        vm.expectRevert();
+        vm.expectRevert(GasKillerSDK.InvalidSignature.selector);
         pool.verifyAndUpdate{value: 5 ether - 1}(h, uint32(block.number - 1), s.updates, s.transitionIndex, sel, 0, address(0), new address[](0));
+        vm.prank(settler);
+        vm.expectRevert(GasKillerSDK.InvalidSignature.selector);
+        pool.verifyAndUpdate{value: 5 ether + 1}(h, uint32(block.number - 1), s.updates, s.transitionIndex, sel, 0, address(0), new address[](0));
+
+        // A zero-value digest for the same diff (as an older service signed) is refused too: still backed.
+        bytes32 h0 = _hash(s, 0);
+        vm.prank(settler);
+        vm.expectRevert(); // RevertingContext wrapping Unbacked()
+        pool.verifyAndUpdate{value: 0}(h0, uint32(block.number - 1), s.updates, s.transitionIndex, sel, 0, address(0), new address[](0));
 
         assertEq(pool.owed(), 1 ether);
         assertEq(pool.root(), bytes32(_rootOf(1)));
@@ -384,6 +400,7 @@ contract TacitEvmPoolGKTest is Test {
 
     function test_supports_gk_interfaces() public view {
         assertTrue(pool.supportsInterface(0x01ffc9a7));
+        assertTrue(pool.supportsInterface(0x0fd29ece), "IGasKillerValueBound: the service settles valued tasks only on this");
         assertEq(pool.schnorrRegistry(), address(registry));
     }
 

@@ -1,6 +1,6 @@
-// One shield (deposit) through Gas Killer, to check whether the service now settles deposits with their ETH.
+// One shield (deposit) through Gas Killer, settled with its ETH; --direct sends the same shield straight to the pool.
 //
-//   node client/shield-gk.mjs [unit wei]       (reads .env: PRIVATE_KEY, GK_API_KEY, SEPOLIA_RPC_URL, GK_ROUTER_URL)
+//   node client/shield-gk.mjs [--direct] [unit wei]       (reads .env: PRIVATE_KEY, GK_API_KEY, SEPOLIA_RPC_URL, GK_ROUTER_URL)
 //
 // The test key is written to keys/ before anything is sent.
 
@@ -19,7 +19,8 @@ const env = Object.fromEntries(
 const E = (k, d) => process.env[k] || env[k] || d;
 const RPC = E('SEPOLIA_RPC_URL', 'https://sepolia.drpc.org');
 const dep = JSON.parse(readFileSync(root + 'deployments/11155111.json', 'utf8'));
-const UNIT = BigInt(process.argv[2] || 1_000_000_000_000_000n);
+const DIRECT = process.argv.includes('--direct');
+const UNIT = BigInt(process.argv.slice(2).find((a) => /^\d+$/.test(a)) || 1_000_000_000_000_000n);
 
 const { loadZk } = await import('../lib/tacit/worker-relay/src/lib/evm-pool-keeper-prover.js');
 const { proveTransact } = await import('../lib/tacit/dapp/evm-pool-zk-prover.js');
@@ -46,8 +47,9 @@ const zk = await loadZk();
 const cfg = { chainId: 11155111, pool: dep.pool, router: dep.router, rpc: jsonRpc(RPC), deployBlock: dep.deployBlock, confirmations: 0, logChunk: 5_000 };
 const alice = makeEvmPoolWallet({ zk, keys: evmPoolKeys(zk, Uint8Array.from(Buffer.from(id.slice(2), 'hex'))), chain: cfg, prove, signer, feed: false });
 
-signer.setMode('gk');
-log(`shield ${Number(UNIT) / 1e18} ETH through Gas Killer`);
+signer.setMode(DIRECT ? 'direct' : 'gk');
+log(`shield ${Number(UNIT) / 1e18} ETH ${DIRECT ? 'straight to the pool' : 'through Gas Killer'}`);
 const h = await alice.deposit({ amount: UNIT, onStep: (s) => log(`    ${s}`) });
 const r = await pub.waitForTransactionReceipt({ hash: h, timeout: 180_000 });
 log(`${r.status === 'success' ? '✓' : '✗'} ${h}  gas ${r.gasUsed}  value ${(await pub.getTransaction({ hash: h })).value}`);
+process.exit(0);

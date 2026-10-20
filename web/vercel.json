@@ -3,6 +3,11 @@
   "framework": null,
   "outputDirectory": "public",
   "functions": {
-    "api/relay/relay.js": { "maxDuration": 180 }
+    "api/relay/relay.js": {
+      "maxDuration": 180
+    },
+    "api/relay/deposit.js": {
+      "maxDuration": 120
+    }
   }
 }

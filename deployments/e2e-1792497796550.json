@@ -1,0 +1,74 @@
+[
+ {
+  "label": "1. alice shields 2 units",
+  "path": "direct",
+  "hash": "0xf877589e0b2a330912b2c54aa11b777efef1a64996cc255f1f6d017da4fd0709",
+  "gas": "867731",
+  "fee": "18222351",
+  "secs": 50.042
+ },
+ {
+  "label": "2. alice shields 1 unit",
+  "path": "gk",
+  "hash": "0x045540be21a11ae46bce83e6f1a3272cc7c982272412e258d36893dbe6f14c4c",
+  "gas": "444449",
+  "fee": "9333429",
+  "secs": 35.536
+ },
+ {
+  "label": "3. alice pays bob 1 unit privately",
+  "path": "direct",
+  "hash": "0xfbc39bb30c626f4d179d1231b10d1921d97cff85070344eacf3c98b40cdef0fb",
+  "gas": "657176",
+  "fee": "13800696",
+  "secs": 24.218
+ },
+ {
+  "label": "4. alice pays bob 1 unit privately",
+  "path": "gk",
+  "hash": "0xffe76f9226a02563b98999fff511ac8b7d2731dd9665b29a5839318887efff69",
+  "gas": "422904",
+  "fee": "8880984",
+  "secs": 23.896
+ },
+ {
+  "label": "5a. bob withdraws 1/2 unit to a fresh address",
+  "path": "gk",
+  "hash": "0x86f1b2737d2acc80b7db71d2d108071548ca600ebe6f4814dedefdcbaaf8b809",
+  "gas": "633793",
+  "fee": "13309653",
+  "secs": 22.308
+ },
+ {
+  "label": "5b. bob withdraws 1/4 unit to another fresh address",
+  "path": "direct",
+  "hash": "0x6edb7fc5ed517e4fb7dc916410209fd0e2f9610152170e0ec3a5776755441ec8",
+  "gas": "861826",
+  "fee": "18098346",
+  "secs": 14.182
+ },
+ {
+  "label": "6. alice sweeps her private ETH address via the router",
+  "path": "direct",
+  "hash": "0xd985cd8b701c96c8c5cc59d68f138896696e705d20ef01f66634b600cc2c9325",
+  "gas": "830343",
+  "fee": "17437203",
+  "secs": 21.463
+ },
+ {
+  "label": "7. alice withdraws 0.001500 ETH to the funder",
+  "path": "gk",
+  "hash": "0x89b99253083badd70b323080d6a37c38907dc512e7e541ea5994c5fdd430d8a4",
+  "gas": "318395",
+  "fee": "6686295",
+  "secs": 24.112
+ },
+ {
+  "label": "7. bob withdraws 0.001250 ETH to the funder",
+  "path": "gk",
+  "hash": "0xbce4fa52e5a914871b3b2a65458ac36a81eea90df89f19d557b6074a137aa76f",
+  "gas": "306707",
+  "fee": "6440847",
+  "secs": 22.302
+ }
+]

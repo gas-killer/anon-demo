@@ -32,10 +32,11 @@ The direct path is always open, so the pool never depends on Gas Killer being up
    with `InvalidTransitionIndex` instead of overwriting it.
 3. **Native ETH only.** On the Gas Killer path `msg.sender` is whatever `from_address` the task names. Upstream's
    ERC-20 deposit does `transferFrom(msg.sender, …)`, which a task could sign against someone else's allowance.
-4. **Deposits are backed at settlement.** The quorum signs what a deposit did with the simulated `msg.value`, but
-   `verifyAndUpdate` can be sent with any value. The pool now tracks `owed` (deposits in, less withdrawals and fees
-   out), and a deposit ends with an external self-call to `checkBacked()`. Gas Killer records that call in the diff, so
-   it runs again at settlement and reverts unless the settler actually sent the deposit's ETH
+4. **Deposits settle only with their ETH.** A deposit's diff credits ETH, so two locks keep it from settling short.
+   The SDK (solidity-sdk `42fde57`, #106) binds the `msg.value` a task was analyzed with into the signed digest, so
+   `verifyAndUpdate` checks out only with exactly that ETH. And the pool tracks `owed` (deposits in, less withdrawals
+   and fees out): a deposit ends with an external self-call to `checkBacked()`, which Gas Killer records in the diff,
+   so it runs again at settlement and reverts if the pool would owe more than it holds
    (`test_gk_deposit_without_its_eth_reverts`).
 5. The upstream function body is split into helpers. The SDK's assembly isn't marked memory-safe, which stops the
    compiler moving variables off the stack. Checks and writes are the upstream ones, in the same order.
@@ -46,37 +47,41 @@ withdraw-and-call) is Tacit's, unchanged, pointed at this pool. Its calls into t
 
 ### Measured on Sepolia
 
-`npm run e2e` on 14 October 2026: real proofs from Tacit's ceremony key (about 14 s each in Node), real Gas Killer
-operator signatures, Tacit's own wallet library finding every note by scanning. Run it with
-`SEPOLIA_RPC_URL=https://sepolia.drpc.org`: publicnode has pruned the logs from the pool's deploy block.
+`npm run e2e` on 20 October 2026: real proofs from Tacit's ceremony key (about 11 s each in Node), real Gas Killer
+operator signatures, Tacit's own wallet library finding every note by scanning. The shield pair is from
+`node client/shield-gk.mjs [--direct]`, run back to back, because the e2e's first direct shield is the pool's first
+deposit ever and pays for fresh storage.
 
 | Action | Direct (pool checks the proof) | Through Gas Killer | Saving |
 |---|---|---|---|
-| Private send, with change | 657,188 gas ([tx](https://sepolia.etherscan.io/tx/0x4564a11a980ce9adc26c585a1b6b0a49640d3a9b7d82b0e70b8c14e1d848b930)) | 422,757 gas ([tx](https://sepolia.etherscan.io/tx/0x79dce984d137ac671d369a82632a83628e00f2e733da218f6abdea0616763cd5)) | 36% |
-| Withdraw to a new address, with change | 861,814 gas ([tx](https://sepolia.etherscan.io/tx/0x02a0ed61e9aaefac961d56a737cc033c0fe23055ff505d1c087a374fb07ab9df)) | 633,681 gas ([tx](https://sepolia.etherscan.io/tx/0xac968251b4fbc415025634b83c893c7b28692b72cec764a96a040549bb787052)) | 26% |
-| Withdraw everything (no change note) | — | 318,271 gas ([tx](https://sepolia.etherscan.io/tx/0x1aaebd527f4cbf46ea83fc4b9a3944317645320d2b714f02f26350d390f0ecc8)) | |
-| Shield | 671,915 gas ([tx](https://sepolia.etherscan.io/tx/0x1b1eb4af47b3d60c0aab7e77501457fe1b77ae66e454db07c1fde4fce5ed21b7)) | refused, see below | |
-| Receive-box sweep (Tacit's router) | 722,447 gas ([tx](https://sepolia.etherscan.io/tx/0xee8048def9fb95c09e87b72065df9d75ef25a774fa6a42940bae409347b89a15)) | not routed | |
+| Shield (your wallet sends it, with its ETH) | 671,939 gas ([tx](https://sepolia.etherscan.io/tx/0x0566a01d483059f37f6196e010f38d1b751b12bcaddfeb5d755bb9559b974d99)) | 444,437 gas ([tx](https://sepolia.etherscan.io/tx/0xbfe32b1899228181b601dbb58f5e3c64ca360953df9d9c9e9942a48fd49cba8e)) | 34% |
+| Private send, with change | 657,176 gas ([tx](https://sepolia.etherscan.io/tx/0xfbc39bb30c626f4d179d1231b10d1921d97cff85070344eacf3c98b40cdef0fb)) | 422,904 gas ([tx](https://sepolia.etherscan.io/tx/0xffe76f9226a02563b98999fff511ac8b7d2731dd9665b29a5839318887efff69)) | 36% |
+| Withdraw to a new address, with change | 861,826 gas ([tx](https://sepolia.etherscan.io/tx/0x6edb7fc5ed517e4fb7dc916410209fd0e2f9610152170e0ec3a5776755441ec8)) | 633,793 gas ([tx](https://sepolia.etherscan.io/tx/0x86f1b2737d2acc80b7db71d2d108071548ca600ebe6f4814dedefdcbaaf8b809)) | 26% |
+| Withdraw everything (no change note) | — | 318,395 gas ([tx](https://sepolia.etherscan.io/tx/0x89b99253083badd70b323080d6a37c38907dc512e7e541ea5994c5fdd430d8a4)) | |
+| Receive-box sweep (Tacit's router) | 830,343 gas ([tx](https://sepolia.etherscan.io/tx/0xd985cd8b701c96c8c5cc59d68f138896696e705d20ef01f66634b600cc2c9325)) | not routed | |
 
-The quorum signed each spend in about 2 s. Withdrawals paid the exact amounts, and the pool ended backed
+The quorum signed each one in about 3 s. Withdrawals paid the exact amounts, and the pool ended backed
 (`balance == owed`).
 
 Sepolia's Glamsterdam fork repriced gas between 5 and 14 October. Storage writes, which are most of what a settlement
-pays for, now cost more, so the savings shrank. On 5 October the same run measured a send at 384,428 direct and
-150,285 through Gas Killer (61% less), and a withdrawal at 420,518 and 192,845 (54% less).
+pays for, now cost more, so the savings shrank. On 5 October a send measured 384,428 direct and 150,285 through Gas
+Killer (61% less), and a withdrawal 420,518 and 192,845 (54% less).
 
-### Deposits stay on the direct path
+The sweep goes through Tacit's router, which calls the pool itself, so it stays on the direct path.
 
-The Gas Killer service refuses to sign a deposit into this pool. Before signing, it estimates settlement gas by
-replaying the diff, and that replay doesn't send the deposit's ETH, so the replayed `checkBacked()` reverts with
-`Unbacked()`. This is the safe outcome. Without the check, the service would sign a deposit that anyone could settle
-with no ETH, crediting a note the pool can't pay. A deposit has to carry the user's ETH anyway, so shields go direct;
-private sends and withdrawals are where Gas Killer saves gas.
+### Shields through Gas Killer
 
-The fix is in two places. gas-killer/gas-analyzer#210 (merged 12 October) replays the diff with the task's value;
-gas-killer/service#489 (draft) renders the payload, and its own gas estimate, with that value too. Once both are
-deployed to testnet, the backing check already makes Gas Killer deposits safe, with no contract change.
-`node client/shield-gk.mjs` tries one shield through Gas Killer; on 14 October it was still refused.
+A shield carries the user's ETH, so the user's wallet sends the settlement: Gas Killer's operators sign the deposit
+with its ETH as the task's value, and the wallet sends `verifyAndUpdate` with exactly that ETH. The user pays less gas
+than for `transact()`, and the pool can't be credited ETH that never arrived.
+
+This needed the pool on solidity-sdk `42fde57` (#106, which binds `msg.value` into the digest), together with
+gas-analyzer#210 and the service's nested-settlement release (#488). The testnet service refuses a valued task for a
+contract without `getMessageHashWithValue`, so the pool deployed on 5 October can't take Gas Killer deposits and was
+replaced on 20 October (its addresses are in `deployments/11155111-sdk-8b57a74.json`).
+
+Deploying on Sepolia now needs `--skip-simulation`: forge's local simulation prices contract creation before the
+repricing, and its gas limits come in several times too low.
 
 ### Trust model
 
@@ -89,9 +94,9 @@ want the direct path for large withdrawals, or a fraud-proof window.
 
 | | |
 |---|---|
-| Pool (`TacitEvmPoolGK`) | [`0x1dF8C164E77673cA23D8de316da17bE9d2ec2938`](https://sepolia.etherscan.io/address/0x1dF8C164E77673cA23D8de316da17bE9d2ec2938) |
-| Router (`TacitEvmPoolRouter`) | [`0x037A8c41fD7813bdA157BD4607F536Af0BE0B08a`](https://sepolia.etherscan.io/address/0x037A8c41fD7813bdA157BD4607F536Af0BE0B08a) |
-| Verifier (ceremony) | [`0x82F643f63Ae9b399dA6454d2565CD1CC388A3612`](https://sepolia.etherscan.io/address/0x82F643f63Ae9b399dA6454d2565CD1CC388A3612) |
+| Pool (`TacitEvmPoolGK`) | [`0xb92AF176BB81756BEd90E9b4eeaF23556d7d8C49`](https://sepolia.etherscan.io/address/0xb92AF176BB81756BEd90E9b4eeaF23556d7d8C49) |
+| Router (`TacitEvmPoolRouter`) | [`0x59E3305c7f857849Fa31F278B47Ad874966E885b`](https://sepolia.etherscan.io/address/0x59E3305c7f857849Fa31F278B47Ad874966E885b) |
+| Verifier (ceremony) | [`0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D`](https://sepolia.etherscan.io/address/0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D) |
 | Gas Killer Schnorr registry | `0x8A86301675ac9617895117afFE9577f5154555F9` |
 | Gas Killer AVS | `0x0eF3c25243004C0F81Dc678c3411E619D61577ef` |
 | PoseidonT5 / Permit2 | the standard deterministic deployments |
@@ -108,7 +113,7 @@ cp .env.example .env             # PRIVATE_KEY (funded Sepolia key), GK_API_KEY
 npm run e2e                      # real proofs, real settlements on Sepolia
 ```
 
-`forge script script/DeployTacitGK.s.sol --rpc-url sepolia --broadcast` deploys a fresh suite.
+`forge script script/DeployTacitGK.s.sol --rpc-url sepolia --broadcast --slow --skip-simulation` deploys a fresh suite.
 
 ## Layout
 

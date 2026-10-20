@@ -23,12 +23,12 @@ function patch(name, from, to, count = 1) {
 // ── identity ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 patch('title', '<title>anon.wei</title>', '<title>Private ETH · Gas Killer</title>');
 patch('description', /<meta name="description" content="[^"]*">/,
-  '<meta name="description" content="A Sepolia demo: Tacit\'s private ETH pool with Gas Killer settlement. Shield ETH, pay anyone privately, withdraw any part. Proved in your browser; sends and withdrawals settled by Gas Killer.">');
+  '<meta name="description" content="A Sepolia demo: Tacit\'s private ETH pool with Gas Killer settlement. Shield ETH, pay anyone privately, withdraw any part. Proved in your browser; shields, sends and withdrawals settled by Gas Killer.">');
 patch('brand icon', '<span class="brand"><svg class="tk" aria-hidden="true"><use href="#tk-tac"/></svg>', '<span class="brand"><svg class="tk" aria-hidden="true"><use href="#tk-peth"/></svg>');
 patch('brand', '<b>anon.wei</b>', '<b>Private ETH</b><span class="gk-tag">Gas Killer · Sepolia</span>');
 patch('hero copy',
   '<p>Shield ETH on Ethereum, Base or Robinhood Chain, pay anyone privately, and take out any part. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>',
-  '<p>Shield Sepolia ETH, pay anyone privately, and take out any part. Sends and withdrawals settle through Gas Killer: its operators check your proof off chain, so a send costs about a third less gas than checking it on chain, and you need none. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>');
+  '<p>Shield Sepolia ETH, pay anyone privately, and take out any part. Shields, sends and withdrawals all settle through Gas Killer: its operators check your proof off chain, so each costs a quarter to a third less gas than checking it on chain, and sends and withdrawals need no gas from you. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>');
 patch('hero facts', '<li>Served by a contract</li>', '<li>Settled by Gas Killer</li>');
 patch('footer links', /<nav aria-label="More">.*?<\/nav>/s,
   '<nav aria-label="More"><a href="https://gaskiller.xyz" rel="noopener">gaskiller.xyz</a><a href="https://github.com/src-company/tacit/blob/main/docs/EVM-POOL.md" rel="noopener">How the pool works</a><a href="https://anon.wei.limo" rel="noopener">anon.wei</a><button class="link" type="button" id="settings-open">Endpoints</button></nav>');
@@ -80,7 +80,7 @@ patch('login dialog', '<div class="toasts" id="toasts"',
   <div class="sheet-in">
     <div class="sheet-head"><h2 id="login-h" tabindex="-1">Try private ETH on Sepolia</h2></div>
     <form id="login-form" class="gk-login">
-      <p class="note">This demo settles sends and withdrawals through Gas Killer, and Gas Killer pays the gas. Enter your email to use it. We'll add you to the Gas Killer newsletter; unsubscribe any time.</p>
+      <p class="note">This demo settles shields, sends and withdrawals through Gas Killer, and pays the gas for sends and withdrawals. Enter your email to use it. We'll add you to the Gas Killer newsletter; unsubscribe any time.</p>
       <input id="login-email" type="email" autocomplete="email" required placeholder="you@example.com" aria-label="Email">
       <button class="btn" type="submit" id="login-go">Continue</button>
       <p class="note" id="login-err" role="alert"></p>
@@ -140,10 +140,10 @@ patch('gas card', '      <div id="activity"></div>\n    </section>\n', `      <d
 patch('gas logic', '<script type="module">\n', `<script type="module">
 // ── gas (Gas Killer demo): each settlement against the same transaction sent straight to the pool ──
 const GK_REF = [
-  { k: 'shield', label: 'Shield', note: 'from your wallet', direct: 671915, dtx: '0x1b1eb4af47b3d60c0aab7e77501457fe1b77ae66e454db07c1fde4fce5ed21b7', why: 'Your wallet sends it: it carries your ETH in' },
-  { k: 'send', label: 'Send privately', note: 'combining parts costs the same', direct: 657188, dtx: '0x4564a11a980ce9adc26c585a1b6b0a49640d3a9b7d82b0e70b8c14e1d848b930', gk: 422757, gtx: '0x79dce984d137ac671d369a82632a83628e00f2e733da218f6abdea0616763cd5' },
-  { k: 'withdraw', label: 'Withdraw', note: 'to a new address, change kept', direct: 861814, dtx: '0x02a0ed61e9aaefac961d56a737cc033c0fe23055ff505d1c087a374fb07ab9df', gk: 633681, gtx: '0xac968251b4fbc415025634b83c893c7b28692b72cec764a96a040549bb787052' },
-  { k: 'take', label: 'Take in', note: 'from a deposit address', direct: 722447, dtx: '0xee8048def9fb95c09e87b72065df9d75ef25a774fa6a42940bae409347b89a15', why: 'Your wallet sends it, through the router' },
+  { k: 'shield', label: 'Shield', note: 'your wallet sends it', direct: 671939, dtx: '0x0566a01d483059f37f6196e010f38d1b751b12bcaddfeb5d755bb9559b974d99', gk: 444437, gtx: '0xbfe32b1899228181b601dbb58f5e3c64ca360953df9d9c9e9942a48fd49cba8e' },
+  { k: 'send', label: 'Send privately', note: 'combining parts costs the same', direct: 657176, dtx: '0xfbc39bb30c626f4d179d1231b10d1921d97cff85070344eacf3c98b40cdef0fb', gk: 422904, gtx: '0xffe76f9226a02563b98999fff511ac8b7d2731dd9665b29a5839318887efff69' },
+  { k: 'withdraw', label: 'Withdraw', note: 'to a new address, change kept', direct: 861826, dtx: '0x6edb7fc5ed517e4fb7dc916410209fd0e2f9610152170e0ec3a5776755441ec8', gk: 633793, gtx: '0x86f1b2737d2acc80b7db71d2d108071548ca600ebe6f4814dedefdcbaaf8b809' },
+  { k: 'take', label: 'Take in', note: 'from a deposit address', direct: 830343, dtx: '0xd985cd8b701c96c8c5cc59d68f138896696e705d20ef01f66634b600cc2c9325', why: 'Your wallet sends it, through the router' },
 ];
 const GK_GAS = (() => { try { return JSON.parse(localStorage.getItem('gk-gas-v1')) || {}; } catch { return {}; } })();
 function gkGasSave(h, g) {
@@ -173,10 +173,19 @@ function gkRowGas(r) {
   if (!direct) return html\`<div class="f gk-g">Settled through Gas Killer for <b class="num">\${gkN(rc.used)}</b> gas</div>\`;
   return html\`<div class="f gk-g">Gas Killer <b class="num">\${gkN(rc.used)}</b> gas · straight to the pool \${gkN(direct)} · <span class="ok">\${gkLess(rc.used, direct)}% less</span></div>\`;
 }
-function gkDoneGas(h) {
+const gkDoneLine = (used, direct) => html\`Gas Killer settled it for <b class="num">\${gkN(used)}</b> gas. Sent straight to the pool it would take \${gkN(direct)}: <span class="ok">\${gkLess(used, direct)}% less</span>.\`;
+// A shield's settlement is sent by the user's wallet, so the gas it used is read from its receipt once it lands.
+function gkDoneGas(c, h) {
   const g = GK_GAS[lc(h)];
-  if (!g?.used || !g?.direct) return '';
-  return html\`<br><small class="gk-g">Gas Killer settled it for <b class="num">\${gkN(g.used)}</b> gas. Sent straight to the pool it would take \${gkN(g.direct)}: <span class="ok">\${gkLess(g.used, g.direct)}% less</span>.</small>\`;
+  if (!g?.direct) return '';
+  if (g.used) return html\`<br><small class="gk-g">\${gkDoneLine(g.used, g.direct)}</small>\`;
+  batched(c, 'eth_getTransactionReceipt', [h]).then((rc) => {
+    const el = document.getElementById('gk-done-gas');
+    if (!rc || !el) return;
+    gkGasSave(h, { used: String(BigInt(rc.gasUsed)), direct: g.direct });
+    mount(el, gkDoneLine(BigInt(rc.gasUsed), g.direct));
+  }).catch(() => {});
+  return html\`<br><small class="gk-g" id="gk-done-gas">Settled through Gas Killer.</small>\`;
 }
 // The table: what each kind of transaction costs, priced at mainnet's gas price now.
 const GK_PRICE = { gwei: null, usd: null };
@@ -191,7 +200,7 @@ function gkPaintGas() {
   };
   const tx = (h, g) => html\`<a href="https://sepolia.etherscan.io/tx/\${h}" target="_blank" rel="noopener">\${gkN(g)}</a>\`;
   $('#gk-gas-at').textContent = gwei == null ? '' : \`mainnet \${gwei < 1 ? gwei.toFixed(2) : gwei.toFixed(1)} gwei\${usd ? \` · ETH $\${gkN(Math.round(usd))}\` : ''}\`;
-  mount(el, html\`<p class="lede">The same transactions, measured on Sepolia on 14 Oct 2026: sent straight to Tacit's pool, as on anon.wei, and settled through Gas Killer here.\${gwei == null ? '' : ' Costs are at Ethereum mainnet’s gas price right now.'} Your own payments show their numbers in Activity.</p>
+  mount(el, html\`<p class="lede">The same transactions, measured on Sepolia on 20 Oct 2026: sent straight to Tacit's pool, as on anon.wei, and settled through Gas Killer here.\${gwei == null ? '' : ' Costs are at Ethereum mainnet’s gas price right now.'} Your own payments show their numbers in Activity.</p>
     <table class="gk-t"><thead><tr><th>Transaction</th><th>Straight to the pool</th><th>Through Gas Killer</th></tr></thead><tbody>
     \${GK_REF.map((x) => html\`<tr><td>\${x.label}<small>\${x.note}</small></td><td>\${tx(x.dtx, x.direct)} gas<small>\${price(x.direct)}</small></td>\${x.gk
       ? html\`<td>\${tx(x.gtx, x.gk)} gas<small>\${price(x.gk)}\${gwei == null ? '' : ' · '}<span class="ok">\${gkLess(x.gk, x.direct)}% less</span></small></td>\`
@@ -210,7 +219,42 @@ async function gkPrices() {
 }
 `);
 patch('relay reply keeps gas', '        h = r.body.txHash;\n', '        h = r.body.txHash;\n        gkGasSave(h, r.body.gas);\n');
-patch('done shows gas', '<span class="ok">${text}</span> ${txLink(c, h)}`); };', '<span class="ok">${text}</span> ${txLink(c, h)}${gkDoneGas(h)}`); };');
+patch('done shows gas', '<span class="ok">${text}</span> ${txLink(c, h)}`); };', '<span class="ok">${text}</span> ${txLink(c, h)}${gkDoneGas(c, h)}`); };');
+
+// ── shields through Gas Killer ─────────────────────────────────────────────────────────────────────────────────────────
+// A shield carries the user's ETH, so the relayer cannot send it. /api/relay/deposit has the operators sign it with that
+// ETH as the task's value (the digest binds it), and the user's wallet sends the signed settlement with exactly that
+// ETH. If Gas Killer cannot sign it, the shield goes straight to the pool as before.
+patch('deposit through Gas Killer: signer', '  async function transact({ ins, outs, ext = 0n', `  // Gas Killer demo: the operators sign a proven shield with its ETH as the task's value. → { to, data, direct },
+  // 'stale' (prove again), or null (send it straight to the pool).
+  const GK_STALE = '0x' + hex(selector('InvalidTransitionIndex()'));
+  async function gkDeposit(tx, onStep) {
+    if (!keeper || !signer) return null;
+    let r;
+    try {
+      await signer.ready();
+      onStep('gas killer is signing the deposit');
+      r = await keeperPost('/deposit', { tx, from: signer.address });
+    } catch { return null; }
+    if (r.status === 409 && r.body.stale) return 'stale';
+    const p = r.body.payload;
+    if (r.status !== 200 || !p) { toast(\`\${r.body.error || 'Gas Killer could not sign this shield'}. Sending it straight to the pool instead.\`, true); return null; }
+    if (lc(p.to) !== lc(chain.pool) || BigInt(p.value) !== BigInt(tx.extAmount) || !lc(p.data).startsWith('0x82b35a01')) return null; // verifyAndUpdate
+    return { to: p.to, data: p.data, direct: r.body.gas?.direct ?? null };
+  }
+  async function transact({ ins, outs, ext = 0n`);
+patch('deposit through Gas Killer: send',
+  'try { h = await sendSelf(chain.pool, calldata(`transact${TX_SIG}`, TX_TYPES, txValues(tx)), ext > 0n ? ext : 0n, onStep); }\n        catch (e) {',
+  `const gk = ext > 0n ? await gkDeposit(tx, onStep) : null;
+        if (gk === 'stale') continue;
+        try { h = gk ? await sendSelf(gk.to, gk.data, ext, onStep) : await sendSelf(chain.pool, calldata(\`transact\${TX_SIG}\`, TX_TYPES, txValues(tx)), ext > 0n ? ext : 0n, onStep); }
+        catch (e) {
+          if (gk && revertData(e).slice(0, 10) === GK_STALE) continue;`);
+patch('deposit through Gas Killer: gas', '        if (!h) continue;\n      }\n', '        if (!h) continue;\n        if (gk) gkGasSave(h, { used: null, direct: gk.direct });\n      }\n');
+patch('deposit through Gas Killer: wait', "signal: timeoutSignal(path === '/relay' ? 180_000 :", "signal: timeoutSignal(path === '/relay' || path === '/deposit' ? 180_000 :");
+patch('deposit through Gas Killer: step', "'confirm in your wallet': 'Confirm in your wallet',", "'confirm in your wallet': 'Confirm in your wallet', 'gas killer is signing the deposit': 'Gas Killer is checking and signing it',");
+patch('shield copy', 'Proved here, then sent from your wallet on ${c.full}: no fee, you pay the gas.',
+  'Proved here and signed by Gas Killer, then sent from your wallet on ${c.full}: no fee, you pay less gas than sending it straight to the pool.');
 patch('activity reads receipts', '    if (r.ext === undefined || (r.c.chainId === 1', '    gkReceipt(r.c, r.tx);\n    if (r.ext === undefined || (r.c.chainId === 1');
 patch('activity shows gas', '${txLink(r.c, r.tx)}</div></li>', '${txLink(r.c, r.tx)}</div>${gkRowGas(r)}</li>');
 patch('gas table on start', 'restoreWallet();\nreadRegistry();\n', 'restoreWallet();\nreadRegistry();\ngkPrices();\n');

@@ -2,7 +2,7 @@
 // proving key and real Gas Killer settlements. Adapted from Tacit's tools/evm-pool-mega-check.mjs.
 //
 //   1. alice shields 2 units directly (the pool checks the proof on chain: the upstream path);
-//   2. a deposit through Gas Killer is refused (see below), and alice shields 1 unit directly;
+//   2. alice shields 1 unit through Gas Killer, settled with its ETH (the digest binds msg.value: solidity-sdk#106);
 //   3. alice pays bob 1 unit privately, directly (a baseline for step 4);
 //   4. alice pays bob 1 unit privately through Gas Killer; bob finds both payments by scanning;
 //   5. bob withdraws half a unit to a fresh address through Gas Killer, and a quarter directly (a baseline);
@@ -100,14 +100,11 @@ log(`alice ${alice.address.slice(0, 24)}…  bob ${bob.address.slice(0, 24)}…`
 
 // 1–2. shield
 await step('1. alice shields 2 units', 'direct', () => alice.deposit({ amount: 2n * UNIT, onStep: onStep('alice') }));
-// A deposit through Gas Killer is refused: the service replays the diff without the deposit's ETH, the replayed
-// checkBacked() reverts with Unbacked() (0xd372ba42), and nothing is signed. Deposits stay on the direct path.
-signer.setMode('gk');
-log('2. alice tries to shield 1 unit [Gas Killer] — expected to be refused');
-const refused = await alice.deposit({ amount: UNIT, onStep: onStep('alice') }).then(() => null, (e) => String(e.message));
-if (!refused || !refused.includes('d372ba42')) throw new Error(`expected the Gas Killer deposit to be refused with Unbacked(), got: ${refused ?? 'it settled'}`);
-log('   ✓ refused with Unbacked(): the quorum never signs a deposit that settles without its ETH');
-await step('2. alice shields 1 unit', 'direct', () => alice.deposit({ amount: UNIT, onStep: onStep('alice') }));
+// The quorum signs the deposit's diff together with its msg.value, so the settlement must carry exactly that ETH;
+// the diff's closing checkBacked() would refuse it short anyway.
+await step('2. alice shields 1 unit', 'gk', () => alice.deposit({ amount: UNIT, onStep: onStep('alice') }));
+const poolAfter2 = await poolEth(), owedAfter2 = await owed();
+if (poolAfter2 < owedAfter2) throw new Error(`pool unbacked after the Gas Killer shield: holds ${poolAfter2}, owes ${owedAfter2}`);
 const a1 = await until(async () => { const x = await alice.sync(); return x.balance === 3n * UNIT && x; }, 'alice sees 3 units');
 log(`   alice's private balance: ${eth(a1.balance)} ETH`);
 
@@ -152,6 +149,7 @@ const pair = (a, b) => {
   return x && y ? `${String(x.gas).padStart(8)} → ${String(y.gas).padStart(8)}  (${(100 - (Number(y.gas) * 100) / Number(x.gas)).toFixed(0)}% less)` : '';
 };
 console.log('\n same action, direct → Gas Killer');
+console.log(` shield            ${pair('1.', '2.')}`);
 console.log(` private send      ${pair('3.', '4.')}`);
 console.log(` withdraw          ${pair('5b.', '5a.')}`);
 console.log(`\n ${proofs} proofs, ${(proveMs / proofs / 1000).toFixed(1)}s each on average · ${Math.round((Date.now() - t00) / 1000)}s total`);

@@ -9,7 +9,9 @@ browser                                   api (Vercel functions)                
 ───────                                   ──────────────────────                 ──────────────────
 email ───────────────────────────────────▶ /api/login  (cookie, newsletter)
 wallet signature → demo key (in the tab)
-shield: proved here, sent by the user's wallet ───────────────────────────────▶ pool.transact (direct)
+shield: proved here ─────────────────────▶ /api/relay/deposit
+                                            simulates, POST /tasks with the ETH ▶ Gas Killer operators sign diff + value
+         the user's wallet sends verifyAndUpdate with that ETH ──────────────▶ pool
 send / withdraw: proved here ────────────▶ /api/relay/relay
                                             checks session, relayer, no ETH in
                                             simulates ──────────────────────────▶ Sepolia
@@ -31,6 +33,9 @@ API can refuse a payment but cannot change one, and it never sees the user's key
   the user's real Tacit balances. The demo signs a different message, so its keys can never touch real funds.
 - Names (.wei, .eth) are still read on Ethereum mainnet; the mainnet node registry read is off.
 - Gas Killer copy, an email dialog, and a credit line: the page is anon.wei's, the pool is Tacit's, neither runs this copy.
+- **Shields through Gas Killer.** The page posts a proven shield to `POST /api/relay/deposit`, which has the operators
+  sign it with the deposit's ETH as the task's value and returns the signed `verifyAndUpdate`. The user's wallet sends
+  it with exactly that ETH. If Gas Killer can't sign it, the shield goes straight to the pool as before.
 - **Gas, compared.** The relay replies with the gas a settlement used and its estimate for the same transaction sent
   straight to the pool; the page shows both when a payment lands and in Activity. A "Gas per transaction" card lists
   each kind of transaction, measured by `npm run e2e` (update `GK_REF` in build.mjs after a new run), priced at

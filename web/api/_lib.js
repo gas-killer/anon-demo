@@ -145,9 +145,9 @@ async function gk(path, init = {}) {
   });
 }
 
-export async function gkSubmit({ target, data, from, blockHeight }) {
+export async function gkSubmit({ target, data, from, blockHeight, value = 0n }) {
   const body = JSON.stringify({
-    body: { target_address: target, call_data: Array.from(Buffer.from(data.slice(2), 'hex')), transition_index: 'auto', from_address: from, value: '0x0', block_height: blockHeight },
+    body: { target_address: target, call_data: Array.from(Buffer.from(data.slice(2), 'hex')), transition_index: 'auto', from_address: from, value: '0x' + BigInt(value).toString(16), block_height: blockHeight },
   });
   for (let attempt = 0; ; attempt++) {
     const res = await gk('/tasks', { method: 'POST', body });
@@ -155,6 +155,7 @@ export async function gkSubmit({ target, data, from, blockHeight }) {
     const text = await res.text();
     if (res.status === 400 && /ahead of current chain height/i.test(text) && attempt < 10) { await sleep(1500); continue; }
     if (res.status === 429 || res.status === 503) throw new HttpError(429, 'BUSY', "Gas Killer's queue is full right now. Try again in a minute.");
+    if (res.status === 400) throw new HttpError(502, 'GK_REFUSED', `Gas Killer refused the task: ${text.slice(0, 200)}`);
     throw new Error(`POST /tasks ${res.status}: ${text.slice(0, 300)}`);
   }
 }
