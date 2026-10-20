@@ -33,7 +33,7 @@ const t00 = Date.now();
 const log = (...a) => console.log(`[${String(Math.round((Date.now() - t00) / 1000)).padStart(4)}s]`, ...a);
 const pub = createPublicClient({ chain: sepolia, transport: http(RPC) });
 const signer = makeGasKillerSigner({
-  chain: sepolia, rpcUrl: RPC, pool: dep.pool, settlerKey: E('PRIVATE_KEY'), gkUrl: E('GK_ROUTER_URL', 'https://testnet.gaskiller.xyz'), gkKey: E('GK_API_KEY'),
+  chain: sepolia, rpcUrl: RPC, pool: dep.pool, router: dep.router, settlerKey: E('PRIVATE_KEY'), gkUrl: E('GK_ROUTER_URL', 'https://testnet.gaskiller.xyz'), gkKey: E('GK_API_KEY'),
   log: (m) => log('   ', m),
 });
 

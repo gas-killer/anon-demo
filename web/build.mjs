@@ -141,9 +141,9 @@ patch('gas logic', '<script type="module">\n', `<script type="module">
 // ── gas (Gas Killer demo): each settlement against the same transaction sent straight to the pool ──
 const GK_REF = [
   { k: 'shield', label: 'Shield', note: 'your wallet sends it', direct: 671939, dtx: '0x0566a01d483059f37f6196e010f38d1b751b12bcaddfeb5d755bb9559b974d99', gk: 444437, gtx: '0xbfe32b1899228181b601dbb58f5e3c64ca360953df9d9c9e9942a48fd49cba8e' },
-  { k: 'send', label: 'Send privately', note: 'combining parts costs the same', direct: 657176, dtx: '0xfbc39bb30c626f4d179d1231b10d1921d97cff85070344eacf3c98b40cdef0fb', gk: 422904, gtx: '0xffe76f9226a02563b98999fff511ac8b7d2731dd9665b29a5839318887efff69' },
-  { k: 'withdraw', label: 'Withdraw', note: 'to a new address, change kept', direct: 861826, dtx: '0x6edb7fc5ed517e4fb7dc916410209fd0e2f9610152170e0ec3a5776755441ec8', gk: 633793, gtx: '0x86f1b2737d2acc80b7db71d2d108071548ca600ebe6f4814dedefdcbaaf8b809' },
-  { k: 'take', label: 'Take in', note: 'from a deposit address', direct: 830343, dtx: '0xd985cd8b701c96c8c5cc59d68f138896696e705d20ef01f66634b600cc2c9325', why: 'Your wallet sends it, through the router' },
+  { k: 'send', label: 'Send privately', note: 'combining parts costs the same', direct: 657227, dtx: '0xc25c8a663c79d885493082665e546fe8679e3e86f57d66359a345c76fdc9f106', gk: 423337, gtx: '0xfe49bb5f4ac04b9a5760fe096c9162e2e45260855d84bbdb30002f13c572ba22' },
+  { k: 'withdraw', label: 'Withdraw', note: 'to a new address, change kept', direct: 861805, dtx: '0x8f8228268c4abbf87e26fa98a5b64a88c6fe538e10ba6e4a0affd2741e8b609d', gk: 634297, gtx: '0x19444933d00fc42e145e4369c900b774498438c49ba9171bd3f007a32806763e' },
+  { k: 'take', label: 'Take in', note: 'from a deposit address', direct: 637423, dtx: '0xc7e959d3667fc587a07fb0b616facaeedadff8d6ef7ebc26cbce713c898af8fc', why: 'Not yet: Gas Killer can't create the deposit box in a diff' },
 ];
 const GK_GAS = (() => { try { return JSON.parse(localStorage.getItem('gk-gas-v1')) || {}; } catch { return {}; } })();
 function gkGasSave(h, g) {

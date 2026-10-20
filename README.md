@@ -42,8 +42,8 @@ The direct path is always open, so the pool never depends on Gas Killer being up
    compiler moving variables off the stack. Checks and writes are the upstream ones, in the same order.
 
 The ceremony verifier is deployed from Tacit's source and the deploy script asserts its runtime code hash equals the
-verifier Tacit runs on mainnet (`0x2d705e…a3ac`). The router (`TacitEvmPoolRouter`, receive and deposit boxes,
-withdraw-and-call) is Tacit's, unchanged, pointed at this pool. Its calls into the pool take the direct path.
+verifier Tacit runs on mainnet (`0x2d705e…a3ac`). The router is Tacit's (receive and deposit boxes, withdraw-and-call)
+with Gas Killer nested settlement for sweeps (`src/TacitEvmPoolRouterGK.sol`, see Take-in below), pointed at this pool.
 
 ### Measured on Sepolia
 
@@ -55,10 +55,10 @@ deposit ever and pays for fresh storage.
 | Action | Direct (pool checks the proof) | Through Gas Killer | Saving |
 |---|---|---|---|
 | Shield (your wallet sends it, with its ETH) | 671,939 gas ([tx](https://sepolia.etherscan.io/tx/0x0566a01d483059f37f6196e010f38d1b751b12bcaddfeb5d755bb9559b974d99)) | 444,437 gas ([tx](https://sepolia.etherscan.io/tx/0xbfe32b1899228181b601dbb58f5e3c64ca360953df9d9c9e9942a48fd49cba8e)) | 34% |
-| Private send, with change | 657,176 gas ([tx](https://sepolia.etherscan.io/tx/0xfbc39bb30c626f4d179d1231b10d1921d97cff85070344eacf3c98b40cdef0fb)) | 422,904 gas ([tx](https://sepolia.etherscan.io/tx/0xffe76f9226a02563b98999fff511ac8b7d2731dd9665b29a5839318887efff69)) | 36% |
-| Withdraw to a new address, with change | 861,826 gas ([tx](https://sepolia.etherscan.io/tx/0x6edb7fc5ed517e4fb7dc916410209fd0e2f9610152170e0ec3a5776755441ec8)) | 633,793 gas ([tx](https://sepolia.etherscan.io/tx/0x86f1b2737d2acc80b7db71d2d108071548ca600ebe6f4814dedefdcbaaf8b809)) | 26% |
-| Withdraw everything (no change note) | — | 318,395 gas ([tx](https://sepolia.etherscan.io/tx/0x89b99253083badd70b323080d6a37c38907dc512e7e541ea5994c5fdd430d8a4)) | |
-| Receive-box sweep (Tacit's router) | 830,343 gas ([tx](https://sepolia.etherscan.io/tx/0xd985cd8b701c96c8c5cc59d68f138896696e705d20ef01f66634b600cc2c9325)) | not routed | |
+| Private send, with change | 657,227 gas ([tx](https://sepolia.etherscan.io/tx/0xc25c8a663c79d885493082665e546fe8679e3e86f57d66359a345c76fdc9f106)) | 423,337 gas ([tx](https://sepolia.etherscan.io/tx/0xfe49bb5f4ac04b9a5760fe096c9162e2e45260855d84bbdb30002f13c572ba22)) | 36% |
+| Withdraw to a new address, with change | 861,805 gas ([tx](https://sepolia.etherscan.io/tx/0x8f8228268c4abbf87e26fa98a5b64a88c6fe538e10ba6e4a0affd2741e8b609d)) | 634,297 gas ([tx](https://sepolia.etherscan.io/tx/0x19444933d00fc42e145e4369c900b774498438c49ba9171bd3f007a32806763e)) | 26% |
+| Withdraw everything (no change note) | — | 318,845 gas ([tx](https://sepolia.etherscan.io/tx/0x13e2ad312b40626f0a8dad220ecd03638925d7670fbcd30539c369bab040e4b5)) | |
+| Receive-box sweep (the router; not the box's first) | 637,423 gas ([tx](https://sepolia.etherscan.io/tx/0xc7e959d3667fc587a07fb0b616facaeedadff8d6ef7ebc26cbce713c898af8fc)) | refused, see below | |
 
 The quorum signed each one in about 3 s. Withdrawals paid the exact amounts, and the pool ended backed
 (`balance == owed`).
@@ -67,7 +67,23 @@ Sepolia's Glamsterdam fork repriced gas between 5 and 14 October. Storage writes
 pays for, now cost more, so the savings shrank. On 5 October a send measured 384,428 direct and 150,285 through Gas
 Killer (61% less), and a withdrawal 420,518 and 192,845 (54% less).
 
-The sweep goes through Tacit's router, which calls the pool itself, so it stays on the direct path.
+### Take-in (receive-box sweeps)
+
+A sweep is a call to the router, which creates the deposit box with CREATE2, has it hand its ETH over (`close()`,
+a selfdestruct), and deposits it into the pool. For Gas Killer to settle that, the router has to root a nested tree:
+its frame runs the box for real and the pool's frame is the deposit, signed off chain. So the router here is
+`TacitEvmPoolRouterGK` ([`src/TacitEvmPoolRouterGK.sol`](src/TacitEvmPoolRouterGK.sol)), Tacit's router with
+`GasKillerNestedSDK` and a tracked `sweepReceive`; the pool inherits `GasKillerNestedSDK` too, and both are wired to the
+testnet's approval-capable registry (`0xC355…E4f0`), which nesting needs.
+
+The testnet service does settle nested trees: `client/nested-probe.mjs` lands the SDK's nested-deposit example as a
+`verifyAndUpdateTree`. But it refuses a sweep: the fleet simulates under the analyzer's `unbounded` profile, whose net
+diff can't carry initcode, so a frame with CREATE2 is rejected ("unbounded profile does not allow CREATE/CREATE2"). Under
+the `chain` profile the analyzer extracts CREATE2 with its initcode. The e2e's step 6c checks for the refusal and
+sweeps directly; it flips to settling once the fleet allows it. The proof check Gas Killer would take off a sweep is
+about 254k of its execution gas.
+
+Sent directly, the router behaves as Tacit's, plus the transition counter `trackState` writes.
 
 ### Shields through Gas Killer
 
@@ -94,10 +110,10 @@ want the direct path for large withdrawals, or a fraud-proof window.
 
 | | |
 |---|---|
-| Pool (`TacitEvmPoolGK`) | [`0xb92AF176BB81756BEd90E9b4eeaF23556d7d8C49`](https://sepolia.etherscan.io/address/0xb92AF176BB81756BEd90E9b4eeaF23556d7d8C49) |
-| Router (`TacitEvmPoolRouter`) | [`0x59E3305c7f857849Fa31F278B47Ad874966E885b`](https://sepolia.etherscan.io/address/0x59E3305c7f857849Fa31F278B47Ad874966E885b) |
+| Pool (`TacitEvmPoolGK`) | [`0x0cFB996D3cFDD7582650c6B41cda4CB9c63C22D6`](https://sepolia.etherscan.io/address/0x0cFB996D3cFDD7582650c6B41cda4CB9c63C22D6) |
+| Router (`TacitEvmPoolRouterGK`) | [`0x31C457cDb23F968a7BfE5295987c80C96575805F`](https://sepolia.etherscan.io/address/0x31C457cDb23F968a7BfE5295987c80C96575805F) |
 | Verifier (ceremony) | [`0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D`](https://sepolia.etherscan.io/address/0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D) |
-| Gas Killer Schnorr registry | `0x8A86301675ac9617895117afFE9577f5154555F9` |
+| Gas Killer Schnorr registry | `0xC3550328D09EDC4dfda4f171fB1CE39269A2E4f0` (approval-capable, since 20 October) |
 | Gas Killer AVS | `0x0eF3c25243004C0F81Dc678c3411E619D61577ef` |
 | PoseidonT5 / Permit2 | the standard deterministic deployments |
 
@@ -120,6 +136,7 @@ npm run e2e                      # real proofs, real settlements on Sepolia
 | Path | What |
 |---|---|
 | `src/TacitEvmPoolGK.sol` | the pool with Gas Killer settlement |
+| `src/TacitEvmPoolRouterGK.sol` | Tacit's router with nested settlement for receive-box sweeps (changes marked `GK:`) |
 | `src/upstream/` | Tacit's contracts at `39f13cc`, unmodified (the router and its interfaces, the verifier, the original pool for reference) |
 | `test/TacitEvmPoolGK.t.sol` | both paths; the Gas Killer path emulated by recording what `transact()` writes, calls and logs and settling it through `verifyAndUpdate` |
 | `test/upstream/` | Tacit's own pool tests (real proofs, dev key), run against the original pool |

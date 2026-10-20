@@ -4,7 +4,7 @@ pragma solidity 0.8.36;
 import {Script, console2} from "forge-std/Script.sol";
 import {TransactVerifier} from "../src/upstream/TransactVerifier.sol";
 import {TacitEvmPoolGK} from "../src/TacitEvmPoolGK.sol";
-import {TacitEvmPoolRouter} from "../src/upstream/TacitEvmPoolRouter.sol";
+import {TacitEvmPoolRouterGK} from "../src/TacitEvmPoolRouterGK.sol";
 
 /// @notice Deploys the Gas Killer fork of Tacit's EVM pool: the ceremony's Groth16 verifier, TacitEvmPoolGK wired to
 ///         Gas Killer's Schnorr stake registry, and Tacit's router (receive boxes, deposit boxes, withdraw-and-call)
@@ -20,7 +20,8 @@ contract DeployTacitGK is Script {
     /// (0x000000b1c0e84CEc8AdF8278B90c4d6400DfB153).
     bytes32 constant CEREMONY_VERIFIER_CODEHASH = 0x2d705e73a5284201595f32d5e1a53ade69d080d18f2f5574db478ce618bba3ac;
 
-    address constant SEPOLIA_SCHNORR_REGISTRY = 0x8A86301675ac9617895117afFE9577f5154555F9;
+    /// The testnet fleet's registry since 2026-10-20. It implements ISchnorrApprovalRegistry, which nested settlement needs.
+    address constant SEPOLIA_SCHNORR_REGISTRY = 0xC3550328D09EDC4dfda4f171fB1CE39269A2E4f0;
     address constant SEPOLIA_GK_AVS = 0x0eF3c25243004C0F81Dc678c3411E619D61577ef;
     /// poseidon-solidity's deterministic PoseidonT5 and Uniswap's Permit2: the same addresses on every chain.
     address constant POSEIDON_T5 = 0x555333f3f677Ca3930Bf7c56ffc75144c51D9767;
@@ -35,9 +36,11 @@ contract DeployTacitGK is Script {
 
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
         uint256 startBlock = block.number;
-        TransactVerifier verifier = new TransactVerifier();
+        // VERIFIER reuses a deployed ceremony verifier (its code hash is checked below); creating one costs ~4.4M gas.
+        address reuse = vm.envOr("VERIFIER", address(0));
+        TransactVerifier verifier = reuse != address(0) ? TransactVerifier(reuse) : new TransactVerifier();
         TacitEvmPoolGK pool = new TacitEvmPoolGK(address(verifier), avs, registry);
-        TacitEvmPoolRouter router = new TacitEvmPoolRouter(address(pool), address(0), permit2, address(0), POSEIDON_T5);
+        TacitEvmPoolRouterGK router = new TacitEvmPoolRouterGK(address(pool), address(0), permit2, address(0), POSEIDON_T5, avs, registry);
         vm.stopBroadcast();
 
         require(address(verifier).codehash == CEREMONY_VERIFIER_CODEHASH, "verifier is not the ceremony's");

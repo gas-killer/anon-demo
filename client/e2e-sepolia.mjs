@@ -6,7 +6,8 @@
 //   3. alice pays bob 1 unit privately, directly (a baseline for step 4);
 //   4. alice pays bob 1 unit privately through Gas Killer; bob finds both payments by scanning;
 //   5. bob withdraws half a unit to a fresh address through Gas Killer, and a quarter directly (a baseline);
-//   6. the funder pays alice's private ETH address (a plain transfer) and alice sweeps it through Tacit's router;
+//   6. the funder pays alice's private ETH address (a plain transfer) twice; alice sweeps it through the router,
+//      directly and then as a nested Gas Killer tree (the router's frame runs the box, the pool's is signed off chain);
 //   7. everything left is withdrawn to the funder through Gas Killer.
 // Gas for each step is printed, then the same action's direct and Gas Killer costs side by side.
 //
@@ -60,7 +61,7 @@ const hexb = (h) => Uint8Array.from(Buffer.from(h.slice(2), 'hex'));
 const until = async (f, what, ms = 240_000) => { const t0 = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t0 > ms) throw new Error('timed out: ' + what); await sleep(2000); } };
 
 const signer = makeGasKillerSigner({
-  chain: sepolia, rpcUrl: RPC, pool: dep.pool, settlerKey: E('PRIVATE_KEY'), gkUrl: GK_URL, gkKey: E('GK_API_KEY'),
+  chain: sepolia, rpcUrl: RPC, pool: dep.pool, router: dep.router, settlerKey: E('PRIVATE_KEY'), gkUrl: GK_URL, gkKey: E('GK_API_KEY'),
   log: (m) => log('   ', m),
 });
 const funder = privateKeyToAccount(E('PRIVATE_KEY'));
@@ -122,15 +123,31 @@ const [got, got2] = await Promise.all([pub.getBalance({ address: fresh }), pub.g
 log(`   fresh address holds ${eth(got)} ETH ${got === UNIT / 2n ? '(exact)' : '(MISMATCH)'}; second holds ${eth(got2)} ETH ${got2 === UNIT / 4n ? '(exact)' : '(MISMATCH)'}`);
 if (got !== UNIT / 2n || got2 !== UNIT / 4n) throw new Error('withdrawal amount mismatch');
 
-// 6. receive box through the router (Tacit's own contract, unchanged, on this pool)
-await settle();
+// 6. receive box through the router: a direct warm-up (the box's first sweep writes fresh storage), then the same sweep
+// directly and as a nested Gas Killer tree, for the comparison.
 const box = alice.receiveBox, payBox = UNIT / 2n;
-signer.setMode('direct');
-await signer.send({ to: box, data: '0x', value: payBox }).then((h) => pub.waitForTransactionReceipt({ hash: h }));
-log(`   funder paid ${eth(payBox)} ETH to alice's private ETH address ${box}`);
-await step('6. alice sweeps her private ETH address via the router', 'direct', () => alice.sweep({ onStep: onStep('alice') }));
-const a3 = await until(async () => { const x = await alice.sync(); return x.balance === UNIT + payBox && x; }, 'alice finds the swept note');
-log(`   alice's private balance ${eth(a3.balance)} ETH`);
+// A sweep through Gas Killer is refused while the fleet simulates under the `unbounded` profile: the router's frame
+// creates the box (CREATE2), and that profile's net diff can't carry initcode. The contracts are nested-ready, so this
+// step flips to settling once the fleet runs the `chain` profile; until then the box is swept directly.
+for (const [label, path] of [['6a. alice sweeps her private ETH address (first sweep)', 'direct'], ['6b. alice sweeps her private ETH address', 'direct'], ['6c. alice sweeps her private ETH address', 'gk']]) {
+  await settle();
+  signer.setMode('direct');
+  await signer.send({ to: box, data: '0x', value: payBox }).then((h) => pub.waitForTransactionReceipt({ hash: h }));
+  log(`   funder paid ${eth(payBox)} ETH to alice's private ETH address ${box}`);
+  const before = (await alice.sync()).balance;
+  if (path === 'gk') {
+    signer.setMode('gk');
+    log(`${label} [Gas Killer] — refused while the fleet runs the unbounded profile`);
+    const refused = await alice.sweep({ onStep: onStep('alice') }).then(() => null, (e) => String(e.message));
+    if (refused === null) log('   ✓ it SETTLED through Gas Killer: the fleet nests sweeps now');
+    else if (/CREATE\/CREATE2/.test(refused)) {
+      log('   ✓ refused: unbounded profile does not allow CREATE/CREATE2; sweeping it directly');
+      await step(`${label.split('.')[0]}. alice sweeps it directly instead`, 'direct', () => alice.sweep({ onStep: onStep('alice') }));
+    } else throw new Error(`unexpected sweep refusal: ${refused}`);
+  } else await step(label, path, () => alice.sweep({ onStep: onStep('alice') }));
+  const a3 = await until(async () => { const x = await alice.sync(); return x.balance === before + payBox && x; }, 'alice finds the swept note');
+  log(`   alice's private balance ${eth(a3.balance)} ETH`);
+}
 
 // 7. cash out
 for (const [n, w] of [['alice', alice], ['bob', bob]]) {
@@ -152,6 +169,7 @@ console.log('\n same action, direct → Gas Killer');
 console.log(` shield            ${pair('1.', '2.')}`);
 console.log(` private send      ${pair('3.', '4.')}`);
 console.log(` withdraw          ${pair('5b.', '5a.')}`);
+if (rows.some((r) => r.label.startsWith('6c.') && r.path === 'gk')) console.log(` take in (sweep)   ${pair('6b.', '6c.')}`);
 console.log(`\n ${proofs} proofs, ${(proveMs / proofs / 1000).toFixed(1)}s each on average · ${Math.round((Date.now() - t00) / 1000)}s total`);
 writeFileSync(`${root}deployments/e2e-${Date.now()}.json`, JSON.stringify(rows.map((r) => ({ ...r, gas: String(r.gas), fee: String(r.fee) })), null, 1));
 process.exit(0);

@@ -2,7 +2,7 @@
 pragma solidity 0.8.36;
 
 import {SafeTransferLib} from "solady/utils/SafeTransferLib.sol";
-import {GasKillerSDK} from "gas-killer-sdk/GasKillerSDK.sol";
+import {GasKillerNestedSDK} from "gas-killer-sdk/GasKillerNestedSDK.sol";
 import {ITransactVerifier} from "./upstream/TacitEvmPool.sol";
 
 /// @title TacitEvmPoolGK
@@ -20,7 +20,8 @@ import {ITransactVerifier} from "./upstream/TacitEvmPool.sol";
 ///         The direct path is always open, so the pool never depends on Gas Killer being up.
 ///
 ///         Changes from upstream, all marked `GK:` below:
-///         - inherits GasKillerSDK; the registry and AVS are fixed at construction (no owner, as upstream);
+///         - inherits GasKillerNestedSDK (GasKillerSDK plus nested settlement, so a router's sweep can settle the pool's
+///           deposit as a frame of its tree); the registry and AVS are fixed at construction (no owner, as upstream);
 ///         - transact() is `trackState`, so every landed transact moves the transition counter. A signed diff writes
 ///           absolute values, so it must not land on top of a state it was not computed from; the counter makes any
 ///           diff signed before another transact landed revert with InvalidTransitionIndex;
@@ -30,7 +31,7 @@ import {ITransactVerifier} from "./upstream/TacitEvmPool.sol";
 ///           `checkBacked()`. The quorum signs what a transact did with the simulated msg.value, but
 ///           `verifyAndUpdate` can be sent with any value. The self-call is recorded as a CALL in the signed diff, so it
 ///           runs again at settlement and reverts unless the settler actually sent the deposit's ETH.
-contract TacitEvmPoolGK is GasKillerSDK {
+contract TacitEvmPoolGK is GasKillerNestedSDK {
     ITransactVerifier public immutable VERIFIER;
     /// @notice The pooled asset: always address(0), native ETH. Kept for interface parity with the upstream pool.
     address public constant ASSET = address(0);

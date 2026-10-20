@@ -20,11 +20,16 @@ const SDK_ABI = parseAbi([
 ]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function makeGasKillerSigner({ chain, rpcUrl, pool, settlerKey, gkUrl, gkKey, mode = 'gk', log = () => {}, onReceipt = () => {} }) {
+export function makeGasKillerSigner({ chain, rpcUrl, pool, router = null, settlerKey, gkUrl, gkKey, mode = 'gk', log = () => {}, onReceipt = () => {} }) {
   const account = privateKeyToAccount(settlerKey);
   const pub = createPublicClient({ chain, transport: http(rpcUrl) });
   const wallet = createWalletClient({ account, chain, transport: http(rpcUrl) });
-  const isPool = (to) => String(to).toLowerCase() === String(pool).toLowerCase();
+  const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  const isPool = (to) => same(to, pool);
+  // The router roots a nested tree for receive-box sweeps: its frame creates and closes the box, the pool's frame is the
+  // deposit, signed off chain like any other.
+  const isTarget = (to) => isPool(to) || (router && same(to, router));
+  const TREE = '0xae3fe74c'; // verifyAndUpdateTree
 
   async function gk(path, init = {}) {
     return fetch(`${gkUrl}${path}`, {
@@ -33,10 +38,10 @@ export function makeGasKillerSigner({ chain, rpcUrl, pool, settlerKey, gkUrl, gk
     });
   }
 
-  async function submitTask(data, value, blockHeight) {
+  async function submitTask(target, data, value, blockHeight) {
     const body = JSON.stringify({
       body: {
-        target_address: pool,
+        target_address: target,
         call_data: Array.from(Buffer.from(data.slice(2), 'hex')),
         transition_index: 'auto',
         from_address: account.address,
@@ -75,30 +80,31 @@ export function makeGasKillerSigner({ chain, rpcUrl, pool, settlerKey, gkUrl, gk
     return hash;
   }
 
-  async function sendThroughGasKiller({ data, value }) {
+  async function sendThroughGasKiller({ to, data, value }) {
     let lastError = '';
     for (let round = 0; round < 4; round++) {
       const height = Number(await pub.getBlockNumber());
       const t0 = Date.now();
-      const id = await submitTask(data, value, height);
+      const id = await submitTask(to, data, value, height);
       log(`gas killer task ${id} at block ${height}`);
       const task = await waitForTask(id);
       if (task.status !== 'ready' || !task.payload) {
         lastError = task.error || task.status;
         log(`task ${task.status}: ${lastError.slice(0, 160)}`);
-        // A revert in the operators' run is deterministic at this state: retrying cannot help.
-        if (/reverted/i.test(lastError)) break;
+        // A revert in the operators' run, or a payload the fleet's profile refuses, is deterministic: retrying cannot help.
+        if (/reverted|does not allow/i.test(lastError)) break;
         continue;
       }
       const p = task.payload;
-      if (!isPool(p.to)) throw new Error(`Gas Killer payload targets ${p.to}, not the pool`);
-      const call = decodeFunctionData({ abi: SDK_ABI, data: p.data });
-      if (call.functionName !== 'verifyAndUpdate' || String(call.args[4]).toLowerCase() !== data.slice(0, 10).toLowerCase()) throw new Error('Gas Killer payload is not a verifyAndUpdate of transact()');
+      if (!same(p.to, to)) throw new Error(`Gas Killer payload targets ${p.to}, not ${to}`);
+      const tree = p.data.slice(0, 10).toLowerCase() === TREE;
+      const call = tree ? null : decodeFunctionData({ abi: SDK_ABI, data: p.data });
+      if (!tree && (call.functionName !== 'verifyAndUpdate' || String(call.args[4]).toLowerCase() !== data.slice(0, 10).toLowerCase())) throw new Error('Gas Killer payload is not a settlement of this call');
       // The deposit's ETH travels with the settlement; the pool's backing check reverts the settlement without it.
       const settleValue = BigInt(p.value) > value ? BigInt(p.value) : value;
       const tx = { account, to: p.to, data: p.data, value: settleValue };
       try { await pub.call(tx); } catch (e) { lastError = `payload no longer valid: ${String(e.shortMessage || e.message).split('\n')[0]}`; log(lastError); continue; }
-      log(`signed in ${((Date.now() - t0) / 1000).toFixed(1)}s (transition ${call.args[3]}, ${(p.data.length - 2) / 2} bytes); settling`);
+      log(`signed in ${((Date.now() - t0) / 1000).toFixed(1)}s (${tree ? 'nested tree' : `transition ${call.args[3]}`}, ${(p.data.length - 2) / 2} bytes); settling`);
       const hash = await wallet.sendTransaction({ ...tx, gas: BigInt(Math.ceil(Number(p.estimated_gas || 400_000) * 1.3)) });
       pub.waitForTransactionReceipt({ hash }).then((r) => onReceipt({ path: 'gk', to: p.to, hash, receipt: r, signedIn: Date.now() - t0 })).catch(() => {});
       return hash;
@@ -111,7 +117,7 @@ export function makeGasKillerSigner({ chain, rpcUrl, pool, settlerKey, gkUrl, gk
     rpc: null,
     async send({ to, data, value = 0n }) {
       value = BigInt(value);
-      if (mode === 'gk' && isPool(to)) return sendThroughGasKiller({ data, value });
+      if (mode === 'gk' && isTarget(to)) return sendThroughGasKiller({ to, data, value });
       return sendDirect({ to, data, value });
     },
     setMode(m) { mode = m; },
