@@ -1,0 +1,5 @@
+# Never uploaded to Vercel: local secrets and the dev-only test wallet.
+.env
+.env.*
+dev/
+dev.mjs
