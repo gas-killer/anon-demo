@@ -58,7 +58,7 @@ deposit ever and pays for fresh storage.
 | Private send, with change | 657,227 gas ([tx](https://sepolia.etherscan.io/tx/0xc25c8a663c79d885493082665e546fe8679e3e86f57d66359a345c76fdc9f106)) | 423,337 gas ([tx](https://sepolia.etherscan.io/tx/0xfe49bb5f4ac04b9a5760fe096c9162e2e45260855d84bbdb30002f13c572ba22)) | 36% |
 | Withdraw to a new address, with change | 861,805 gas ([tx](https://sepolia.etherscan.io/tx/0x8f8228268c4abbf87e26fa98a5b64a88c6fe538e10ba6e4a0affd2741e8b609d)) | 634,297 gas ([tx](https://sepolia.etherscan.io/tx/0x19444933d00fc42e145e4369c900b774498438c49ba9171bd3f007a32806763e)) | 26% |
 | Withdraw everything (no change note) | — | 318,845 gas ([tx](https://sepolia.etherscan.io/tx/0x13e2ad312b40626f0a8dad220ecd03638925d7670fbcd30539c369bab040e4b5)) | |
-| Receive-box sweep (the router; not the box's first) | 637,423 gas ([tx](https://sepolia.etherscan.io/tx/0xc7e959d3667fc587a07fb0b616facaeedadff8d6ef7ebc26cbce713c898af8fc)) | refused, see below | |
+| Take-in: receive-box sweep (not the box's first) | 637,411 gas ([tx](https://sepolia.etherscan.io/tx/0x132ef3f8234e26aa2b61ce3669b720b906de8ba3e9965867f91aa7ff92a6be07)) | 394,079 gas ([tx](https://sepolia.etherscan.io/tx/0x12c0dcc1525e41c99758260f1bff3903e73e59124094f8cf9cec7f94ab92dca7)), a nested tree | 38% |
 
 The quorum signed each one in about 3 s. Withdrawals paid the exact amounts, and the pool ended backed
 (`balance == owed`).
@@ -70,34 +70,21 @@ Killer (61% less), and a withdrawal 420,518 and 192,845 (54% less).
 ### Take-in (receive-box sweeps)
 
 A sweep is a call to the router, which creates the deposit box with CREATE2, has it hand its ETH over (`close()`,
-a selfdestruct), and deposits it into the pool. For Gas Killer to settle that, the router has to root a nested tree:
-its frame runs the box for real and the pool's frame is the deposit, signed off chain. So the router here is
-`TacitEvmPoolRouterGK` ([`src/TacitEvmPoolRouterGK.sol`](src/TacitEvmPoolRouterGK.sol)), Tacit's router with
-`GasKillerNestedSDK` and a tracked `sweepReceive`; the pool inherits `GasKillerNestedSDK` too, and both are wired to the
-testnet's approval-capable registry (`0xC355…E4f0`), which nesting needs.
+a selfdestruct), and deposits it into the pool. For Gas Killer to settle that, the router roots a nested tree: its frame
+creates and closes the box for real, and the pool's frame is the deposit, whose proof check runs off chain. So the
+router here is `TacitEvmPoolRouterGK` ([`src/TacitEvmPoolRouterGK.sol`](src/TacitEvmPoolRouterGK.sol)), Tacit's router
+with `GasKillerNestedSDK` and a tracked `sweepReceive`; the pool inherits `GasKillerNestedSDK` too, and both are wired to
+the testnet's approval-capable registry (`0xC355…E4f0`), which nesting needs.
 
-The testnet service does settle nested trees: `client/nested-probe.mjs` lands the SDK's nested-deposit example as a
-`verifyAndUpdateTree`. But it refuses a sweep: the fleet simulates under the analyzer's `unbounded` profile, whose net
-diff can't carry initcode, so a frame with CREATE2 is rejected ("unbounded profile does not allow CREATE/CREATE2"). Under
-the `chain` profile the analyzer extracts CREATE2 with its initcode. The e2e's step 6c checks for the refusal and
-sweeps directly; it flips to settling once the fleet allows it. The proof check Gas Killer would take off a sweep is
-about 254k of its execution gas.
+This settles since 21 October: gas-analyzer#232 admits CREATE/CREATE2 in a nested tree under the fleet's `unbounded`
+profile, charged at its traced gas (#236 rejects a create that failed), and the service picked it up in #505. Before
+that the testnet refused the sweep ("unbounded profile does not allow CREATE/CREATE2"); the e2e's step 6c still
+recognises that refusal and sweeps directly.
 
-Sent directly, the router behaves as Tacit's, plus the transition counter `trackState` writes.
-
-### Shields through Gas Killer
-
-A shield carries the user's ETH, so the user's wallet sends the settlement: Gas Killer's operators sign the deposit
-with its ETH as the task's value, and the wallet sends `verifyAndUpdate` with exactly that ETH. The user pays less gas
-than for `transact()`, and the pool can't be credited ETH that never arrived.
-
-This needed the pool on solidity-sdk `42fde57` (#106, which binds `msg.value` into the digest), together with
-gas-analyzer#210 and the service's nested-settlement release (#488). The testnet service refuses a valued task for a
-contract without `getMessageHashWithValue`, so the pool deployed on 5 October can't take Gas Killer deposits and was
-replaced on 20 October (its addresses are in `deployments/11155111-sdk-8b57a74.json`).
-
-Deploying on Sepolia now needs `--skip-simulation`: forge's local simulation prices contract creation before the
-repricing, and its gas limits come in several times too low.
+A steady-state sweep: 637,411 gas direct, 394,079 through Gas Killer (38% less). A box's first sweep writes fresh
+router storage and costs more either way (about 590k through Gas Killer and 860k direct). Sent directly, the router
+behaves as Tacit's, plus the transition counter `trackState` writes. `client/nested-probe.mjs` checks the service
+settles nested trees at all, against the SDK's nested-deposit example.
 
 ### Trust model
 

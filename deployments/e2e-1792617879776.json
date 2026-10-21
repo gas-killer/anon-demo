@@ -1,0 +1,90 @@
+[
+ {
+  "label": "1. alice shields 2 units",
+  "path": "direct",
+  "hash": "0x4c943ca22f3bc363d7a6fa628cc309c204fff5bc0df3e160e1208fb2a474972f",
+  "gas": "769920",
+  "fee": "15398400",
+  "secs": 14.683
+ },
+ {
+  "label": "2. alice shields 1 unit",
+  "path": "gk",
+  "hash": "0xfd76cdbb16129aa7241859288a33247eb23ffb6cf23b6a02a21ad5fa452982ab",
+  "gas": "444939",
+  "fee": "8898780",
+  "secs": 25.523
+ },
+ {
+  "label": "3. alice pays bob 1 unit privately",
+  "path": "direct",
+  "hash": "0x4bdeb83723f3d84ed88013fb74380e4722f7926a4511ab056d06c26563d7880d",
+  "gas": "657203",
+  "fee": "13144060",
+  "secs": 34.547
+ },
+ {
+  "label": "4. alice pays bob 1 unit privately",
+  "path": "gk",
+  "hash": "0xbe96f32de46d6a8c4fb68e99b7d790c8eeebb17d2ef9461b47b3b56f83b6a620",
+  "gas": "423313",
+  "fee": "8466260",
+  "secs": 24.232
+ },
+ {
+  "label": "5a. bob withdraws 1/2 unit to a fresh address",
+  "path": "gk",
+  "hash": "0xd80c11de49fdcf7ed7e5c603e313b68ac9aa569d32923f8496ae308e323bf944",
+  "gas": "634321",
+  "fee": "12686420",
+  "secs": 20.319
+ },
+ {
+  "label": "5b. bob withdraws 1/4 unit to another fresh address",
+  "path": "direct",
+  "hash": "0x4b3afa1d6d0b7226bcd435067dedd46563e2788ccebc33a738211fd7d676d571",
+  "gas": "861865",
+  "fee": "17237300",
+  "secs": 24.346
+ },
+ {
+  "label": "6a. alice sweeps her private ETH address (first sweep)",
+  "path": "direct",
+  "hash": "0x2759afeef6ef37f190758e3180b14a076aaddba5ed8b20ab6ca0fcf0eb6e0ea9",
+  "gas": "735343",
+  "fee": "14706860",
+  "secs": 27.082
+ },
+ {
+  "label": "6b. alice sweeps her private ETH address",
+  "path": "direct",
+  "hash": "0x132ef3f8234e26aa2b61ce3669b720b906de8ba3e9965867f91aa7ff92a6be07",
+  "gas": "637411",
+  "fee": "12748220",
+  "secs": 26.814
+ },
+ {
+  "label": "6c. alice sweeps her private ETH address",
+  "path": "gk",
+  "hash": "0x12c0dcc1525e41c99758260f1bff3903e73e59124094f8cf9cec7f94ab92dca7",
+  "gas": "394079",
+  "fee": "7881580",
+  "secs": 35.389
+ },
+ {
+  "label": "7. alice withdraws 0.002500 ETH to the funder",
+  "path": "gk",
+  "hash": "0x33f1f93fee0860adbe00ade0a8516f597288c09de084d8312c25e7f1d50b3b61",
+  "gas": "318833",
+  "fee": "6376660",
+  "secs": 69.552
+ },
+ {
+  "label": "7. bob withdraws 0.001250 ETH to the funder",
+  "path": "gk",
+  "hash": "0x882645de4d1a941c8bf496d939467db38106a5e520926650901709dfb5d3c85a",
+  "gas": "307157",
+  "fee": "6143140",
+  "secs": 22.292
+ }
+]

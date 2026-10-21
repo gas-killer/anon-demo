@@ -12,6 +12,9 @@ wallet signature → demo key (in the tab)
 shield: proved here ─────────────────────▶ /api/relay/deposit
                                             simulates, POST /tasks with the ETH ▶ Gas Killer operators sign diff + value
          the user's wallet sends verifyAndUpdate with that ETH ──────────────▶ pool
+take in: proved here ────────────────────▶ /api/relay/sweep
+                                            POST /tasks to the router ──────────▶ operators sign a nested tree
+                                            sends verifyAndUpdateTree ──────────▶ router (box) + pool
 send / withdraw: proved here ────────────▶ /api/relay/relay
                                             checks session, relayer, no ETH in
                                             simulates ──────────────────────────▶ Sepolia
@@ -36,6 +39,9 @@ API can refuse a payment but cannot change one, and it never sees the user's key
 - **Shields through Gas Killer.** The page posts a proven shield to `POST /api/relay/deposit`, which has the operators
   sign it with the deposit's ETH as the task's value and returns the signed `verifyAndUpdate`. The user's wallet sends
   it with exactly that ETH. If Gas Killer can't sign it, the shield goes straight to the pool as before.
+- **Take-ins through Gas Killer.** `POST /api/relay/sweep` has the operators sign a proven receive-box sweep as a nested
+  tree (the router's frame runs the box, the pool's is the deposit) and the relayer sends it, so the owner pays no gas
+  and no fee. If Gas Killer can't settle it, the page sends the sweep from the wallet as before.
 - **Gas, compared.** The relay replies with the gas a settlement used and its estimate for the same transaction sent
   straight to the pool; the page shows both when a payment lands and in Activity. A "Gas per transaction" card lists
   each kind of transaction, measured by `npm run e2e` (update `GK_REF` in build.mjs after a new run), priced at

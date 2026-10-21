@@ -126,9 +126,6 @@ if (got !== UNIT / 2n || got2 !== UNIT / 4n) throw new Error('withdrawal amount 
 // 6. receive box through the router: a direct warm-up (the box's first sweep writes fresh storage), then the same sweep
 // directly and as a nested Gas Killer tree, for the comparison.
 const box = alice.receiveBox, payBox = UNIT / 2n;
-// A sweep through Gas Killer is refused while the fleet simulates under the `unbounded` profile: the router's frame
-// creates the box (CREATE2), and that profile's net diff can't carry initcode. The contracts are nested-ready, so this
-// step flips to settling once the fleet runs the `chain` profile; until then the box is swept directly.
 for (const [label, path] of [['6a. alice sweeps her private ETH address (first sweep)', 'direct'], ['6b. alice sweeps her private ETH address', 'direct'], ['6c. alice sweeps her private ETH address', 'gk']]) {
   await settle();
   signer.setMode('direct');
@@ -136,14 +133,14 @@ for (const [label, path] of [['6a. alice sweeps her private ETH address (first s
   log(`   funder paid ${eth(payBox)} ETH to alice's private ETH address ${box}`);
   const before = (await alice.sync()).balance;
   if (path === 'gk') {
-    signer.setMode('gk');
-    log(`${label} [Gas Killer] — refused while the fleet runs the unbounded profile`);
-    const refused = await alice.sweep({ onStep: onStep('alice') }).then(() => null, (e) => String(e.message));
-    if (refused === null) log('   ✓ it SETTLED through Gas Killer: the fleet nests sweeps now');
-    else if (/CREATE\/CREATE2/.test(refused)) {
-      log('   ✓ refused: unbounded profile does not allow CREATE/CREATE2; sweeping it directly');
+    // Settles as a nested tree where the fleet admits CREATE2 in one (gas-analyzer#232); an older fleet refuses it, and
+    // the box is then swept directly.
+    const refused = await step(label, path, () => alice.sweep({ onStep: onStep('alice') })).then(() => null, (e) => String(e.message));
+    if (refused !== null) {
+      if (!/CREATE\/CREATE2/.test(refused)) throw new Error(`unexpected sweep refusal: ${refused}`);
+      log('   refused: this fleet does not allow CREATE/CREATE2 in a tree; sweeping it directly');
       await step(`${label.split('.')[0]}. alice sweeps it directly instead`, 'direct', () => alice.sweep({ onStep: onStep('alice') }));
-    } else throw new Error(`unexpected sweep refusal: ${refused}`);
+    }
   } else await step(label, path, () => alice.sweep({ onStep: onStep('alice') }));
   const a3 = await until(async () => { const x = await alice.sync(); return x.balance === before + payBox && x; }, 'alice finds the swept note');
   log(`   alice's private balance ${eth(a3.balance)} ETH`);

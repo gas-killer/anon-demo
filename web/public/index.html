@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0cut/QfjAbbkpmh11GmaZ0oWugU1rjHxW/roaloBs2k=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iSwo3Z19U1sw7yv9V3a8W9H+bsYR7HoY0zt7QUZqtd8=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Private ETH · Gas Killer</title>
@@ -255,7 +255,7 @@ dialog.sheet::backdrop { background: var(--scrim); }
 
   <section class="hero">
     <h1>Send ETH,<br><em>the anon way</em><span class="pal ninja peek" aria-hidden="true" title="Stays hidden"></span></h1>
-    <p>Shield Sepolia ETH, pay anyone privately, and take out any part. Shields, sends and withdrawals all settle through Gas Killer: its operators check your proof off chain, so each costs a quarter to a third less gas than checking it on chain, and sends and withdrawals need no gas from you. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>
+    <p>Shield Sepolia ETH, pay anyone privately, and take out any part. Shields, sends, withdrawals and take-ins all settle through Gas Killer: its operators check your proof off chain, so each costs a quarter to over a third less gas than checking it on chain, and only a shield needs gas from you. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>
     <ul class="facts"><li>Proved in your browser</li><li>Recovered from your key</li><li>Settled by Gas Killer</li></ul>
   </section>
 
@@ -316,7 +316,7 @@ dialog.sheet::backdrop { background: var(--scrim); }
   <div class="sheet-in">
     <div class="sheet-head"><h2 id="login-h" tabindex="-1">Try private ETH on Sepolia</h2></div>
     <form id="login-form" class="gk-login">
-      <p class="note">This demo settles shields, sends and withdrawals through Gas Killer, and pays the gas for sends and withdrawals. Enter your email to use it. We'll add you to the Gas Killer newsletter; unsubscribe any time.</p>
+      <p class="note">This demo settles shields, sends, withdrawals and take-ins through Gas Killer, and pays the gas for all but shields. Enter your email to use it. We'll add you to the Gas Killer newsletter; unsubscribe any time.</p>
       <input id="login-email" type="email" autocomplete="email" required placeholder="you@example.com" aria-label="Email">
       <button class="btn" type="submit" id="login-go">Continue</button>
       <p class="note" id="login-err" role="alert"></p>
@@ -811,7 +811,7 @@ const GK_REF = [
   { k: 'shield', label: 'Shield', note: 'your wallet sends it', direct: 671939, dtx: '0x0566a01d483059f37f6196e010f38d1b751b12bcaddfeb5d755bb9559b974d99', gk: 444437, gtx: '0xbfe32b1899228181b601dbb58f5e3c64ca360953df9d9c9e9942a48fd49cba8e' },
   { k: 'send', label: 'Send privately', note: 'combining parts costs the same', direct: 657227, dtx: '0xc25c8a663c79d885493082665e546fe8679e3e86f57d66359a345c76fdc9f106', gk: 423337, gtx: '0xfe49bb5f4ac04b9a5760fe096c9162e2e45260855d84bbdb30002f13c572ba22' },
   { k: 'withdraw', label: 'Withdraw', note: 'to a new address, change kept', direct: 861805, dtx: '0x8f8228268c4abbf87e26fa98a5b64a88c6fe538e10ba6e4a0affd2741e8b609d', gk: 634297, gtx: '0x19444933d00fc42e145e4369c900b774498438c49ba9171bd3f007a32806763e' },
-  { k: 'take', label: 'Take in', note: 'from a deposit address', direct: 637423, dtx: '0xc7e959d3667fc587a07fb0b616facaeedadff8d6ef7ebc26cbce713c898af8fc', why: 'Not yet: Gas Killer can't create the deposit box in a diff' },
+  { k: 'take', label: 'Take in', note: 'from a deposit address', direct: 637411, dtx: '0x132ef3f8234e26aa2b61ce3669b720b906de8ba3e9965867f91aa7ff92a6be07', gk: 394079, gtx: '0x12c0dcc1525e41c99758260f1bff3903e73e59124094f8cf9cec7f94ab92dca7' },
 ];
 const GK_GAS = (() => { try { return JSON.parse(localStorage.getItem('gk-gas-v1')) || {}; } catch { return {}; } })();
 function gkGasSave(h, g) {
@@ -828,7 +828,8 @@ function gkReceipt(c, h) {
   GK_RC[h] = null;
   Promise.all([batched(c, 'eth_getTransactionReceipt', [h]), batched(c, 'eth_getTransactionByHash', [h])]).then(([rc, tx]) => {
     if (!rc || !tx) { delete GK_RC[h]; return; }
-    GK_RC[h] = { used: BigInt(rc.gasUsed), gk: lc(tx.input).startsWith('0x' + hex(selector('verifyAndUpdate(bytes32,uint32,bytes,uint256,bytes4,uint256,address,address[])'))) };
+    // verifyAndUpdate, or verifyAndUpdateTree (0xae3fe74c) for a take-in settled as a nested tree.
+    GK_RC[h] = { used: BigInt(rc.gasUsed), gk: lc(tx.input).startsWith('0x' + hex(selector('verifyAndUpdate(bytes32,uint32,bytes,uint256,bytes4,uint256,address,address[])'))) || lc(tx.input).startsWith('0xae3fe74c') };
     paintActivitySoon();
   }).catch(() => setTimeout(() => { delete GK_RC[h]; }, 30_000));
 }
@@ -1704,7 +1705,7 @@ function makePoolWallet({ chain, keys, prove, store = null, signer = null, feed 
   const keeperFetch = async (path, init = {}) => {
     if (!keeper) throw new Error('no relay for this chain');
     for (let i = 0; ; i++) {
-      const r = await fetch(keeper + path, { ...init, signal: timeoutSignal(path === '/relay' || path === '/deposit' ? 180_000 : init.method === 'POST' ? 30_000 : 10_000) });
+      const r = await fetch(keeper + path, { ...init, signal: timeoutSignal(path === '/relay' || path === '/deposit' || path === '/sweep' ? 180_000 : init.method === 'POST' ? 30_000 : 10_000) });
       if (r.status === 401 && i < 3) { await gkLogin(); continue; }
       const post = init.method === 'POST';
       if (r.status !== 429 || i >= (post ? 4 : 1)) return r;
@@ -1967,6 +1968,20 @@ function makePoolWallet({ chain, keys, prove, store = null, signer = null, feed 
   // Gas Killer demo: the operators sign a proven shield with its ETH as the task's value. → { to, data, direct },
   // 'stale' (prove again), or null (send it straight to the pool).
   const GK_STALE = '0x' + hex(selector('InvalidTransitionIndex()'));
+  // Gas Killer demo: a take-in (receive-box sweep) settled as a nested tree by the relayer, which pays its gas.
+  // → tx hash, 'stale' (prove again), or null (send it from the wallet as before).
+  async function gkSweep(npk, feeBps, tx, onStep) {
+    if (!keeper) return null;
+    let r;
+    try {
+      onStep('sending through the relay');
+      r = await keeperPost('/sweep', { npk: String(npk), feeBps, tx });
+    } catch { return null; }
+    if (r.status === 409 && r.body.stale) return 'stale';
+    if (r.status !== 200 || !/^0x[0-9a-f]{64}$/i.test(String(r.body.txHash))) { toast(`${r.body.error || 'Gas Killer could not settle this take-in'}. Sending it from your wallet instead.`, true); return null; }
+    gkGasSave(r.body.txHash, r.body.gas);
+    return r.body.txHash;
+  }
   async function gkDeposit(tx, onStep) {
     if (!keeper || !signer) return null;
     let r;
@@ -2161,7 +2176,9 @@ function makePoolWallet({ chain, keys, prove, store = null, signer = null, feed 
         const w = buildWitness({ asset, tree: state().tree, inputs: [null, null], outputs: [{ v: amount, npk, rho: receiveRho(box, BigInt(n)) }, null], extAmount: amount, fee: 0n, extDataHash: eh });
         onStep('proving');
         const tx = toTx(await prove(w.input, chain), { recipient: ZERO_ADDRESS, extAmount: String(amount), relayer: ZERO_ADDRESS, fee: '0', memo0: '0x', memo1: '0x' });
-        const h = await sendSelf(chain.router, calldata(`sweepReceive(uint256,uint16,${TX_SIG})`, ['uint256', 'uint16', { tuple: TX_TYPES }], [npk, RECEIVE_FEE_BPS, txValues(tx)]), 0n, onStep);
+        const gk = await gkSweep(npk, RECEIVE_FEE_BPS, tx, onStep);
+        if (gk === 'stale') { onStep('another payment landed first, proving again'); continue; }
+        const h = gk || await sendSelf(chain.router, calldata(`sweepReceive(uint256,uint16,${TX_SIG})`, ['uint256', 'uint16', { tuple: TX_TYPES }], [npk, RECEIVE_FEE_BPS, txValues(tx)]), 0n, onStep);
         if (h) {
           onStep('waiting for the block');
           const res = await landed(h);
@@ -3025,7 +3042,7 @@ function formShield(f) {
   const c = S.chain, st = cur();
   const seg = S.key ? html`<div class="seg sub" role="tablist" aria-label="Shield from">
     <button type="button" role="tab" data-from="wallet" aria-selected="${String(S.from === 'wallet')}">From my wallet<small>no fee</small></button>
-    <button type="button" role="tab" data-from="exchange" aria-selected="${String(S.from === 'exchange')}">From an exchange<small>up to 0.25%</small></button></div>` : '';
+    <button type="button" role="tab" data-from="exchange" aria-selected="${String(S.from === 'exchange')}">From an exchange<small>no fee</small></button></div>` : '';
   if (S.key && S.from === 'exchange') {
     const W = walletOn(c), box = W.receiveBox(0), waiting = st.waiting ?? null;
     FORM.waiting = waitKey();
@@ -3043,7 +3060,7 @@ function formShield(f) {
     mount(f, html`${seg}
       <div class="blk"><div class="lbl"><span>Your deposit address</span><span>the same on every chain</span></div>
         <div class="addr"><code>${box}</code><button class="link" type="button" data-copy="${box}">copy</button></div>
-        <p class="note">Send Sepolia ETH here from any wallet. Sent on any other network, or as a token, it cannot be collected. ${relayOf(c) ? html`The relay moves it into your private balance on that chain, usually within minutes, for up to 0.25%${min ? html`; on ${c.full}, send at least ${fmt(min)} ETH` : ''}.` : 'Take it in below once it arrives.'} Anyone can see what is sent to this address.</p></div>
+        <p class="note">Send Sepolia ETH here from any wallet. Sent on any other network, or as a token, it cannot be collected. ${relayOf(c) ? html`Take it in once it arrives: Gas Killer settles it into your private balance with no fee, and this demo pays the gas${min ? html`; on ${c.full}, send at least ${fmt(min)} ETH` : ''}.` : 'Take it in below once it arrives.'} Anyone can see what is sent to this address.</p></div>
       ${waiting > 0n ? html`<div class="callout"><span>${fmt(waiting)} ETH is waiting at your deposit address. ${relayTakes ? 'The relay moves it in shortly, or take it in now: no fee; your wallet pays the gas and shows on chain.' : 'Take it in yourself: no fee; your wallet pays the gas and shows on chain.'}</span><button class="btn ghost sm" type="button" id="f-sweep">Take it in</button></div>` : ''}
       <p class="note"><button class="link" type="button" id="f-check">Check for arrivals now</button></p>
       <div class="blk"><div class="lbl"><span>One-time addresses</span><span>one for each person who pays you</span></div>
@@ -3281,7 +3298,7 @@ function formReceive(f) {
         <div class="amt text"><input id="f-rfor" maxlength="60" placeholder="Dinner, rent, invoice 42…" autocomplete="off" aria-label="What it is for"></div>
         <div class="lbl"><span>Chains: the payer picks, unless you offer one</span></div>
         <div class="seg sub" role="tablist" aria-label="Chains offered" id="f-rchains">${[['any', 'Any'], ...CHAINS.map((c) => [c.key, c.name])].map(([v, l]) => html`<button type="button" role="tab" data-rs="${v}" aria-selected="${String(RECV.scope === v)}">${l}</button>`)}</div></details>
-      <p class="note">Anyone can pay this link from any wallet, even without Tacit. A plain transfer lands in your private balance on the chain they pick, less a relay fee of up to 0.25%. The link carries a deposit address signed by your key, so their page can tell it is yours. Their address and the amount show on chain; you do not. Sign in on any device to see it.</p>
+      <p class="note">Anyone can pay this link from any wallet, even without Tacit. A plain transfer waits at your deposit address until you take it in, which Gas Killer settles with no fee. The link carries a deposit address signed by your key, so their page can tell it is yours. Their address and the amount show on chain; you do not. Sign in on any device to see it.</p>
       <p class="note">Being paid from an exchange, or a wallet that cannot open this page? <button class="link" type="button" id="f-toexch">Give them a one-time deposit address</button> instead.</p></div>`);
   $('#f-ropts').addEventListener('toggle', (e) => { RECV.opts = e.currentTarget.open; });
   $('#f-toexch').onclick = () => { S.tab = 'shield'; S.from = 'exchange'; render(); };
@@ -3458,7 +3475,7 @@ function paintReq() {
   if (r.paid) {
     mount(body, html`${head}<div class="req-a num"><span class="ok">✓</span> ${ethStr(r.paid.a)} <small>ETH</small></div>
       <div class="req-m">paid to <b>${who}</b> on ${r.paid.c.full} · ${txLink(r.paid.c, r.paid.h)}</div>
-      <p class="note">${r.paid.box ? 'It reaches their private balance within minutes (the relay takes up to 0.25%), or when they take it in themselves. ' : 'It is in their private balance now. '}They see it when they sign in, on any device. Who you paid is not on chain.</p>
+      <p class="note">${r.paid.box ? 'It reaches their private balance when they take it in. ' : 'It is in their private balance now. '}They see it when they sign in, on any device. Who you paid is not on chain.</p>
       <div class="row2"><button class="btn ghost" type="button" id="req-again">Pay again</button><button class="btn" type="button" id="req-done">Done</button></div>`);
     wire(); $('#req-again').onclick = () => { r.paid = null; r.entered = ''; mount($('#req-status'), ''); paintReq(); }; $('#req-done').onclick = closeRequest;
     return;
@@ -3475,7 +3492,7 @@ function paintReq() {
     <button class="btn" type="button" id="req-pay"></button>
     <div id="req-note"></div>
     ${r.boxBad ? html`<p class="note warn">This link’s deposit address could not be verified, so it is not used.</p>` : ''}
-    ${viaBox ? html`<p class="note">${pal('face')}A plain ETH transfer from your wallet, nothing to download. They receive it within minutes, less a relay fee of up to 0.25%. Your address and the amount are public; who you paid is not.</p>
+    ${viaBox ? html`<p class="note">${pal('face')}A plain ETH transfer from your wallet, nothing to download. It reaches them when they take it in. Your address and the amount are public; who you paid is not.</p>
       <details class="adv"><summary>Pay from an exchange or another wallet</summary>
         <div class="qrbox" id="req-qr"></div>
         <div class="addr"><code>${r.box}</code><button class="link" type="button" data-copy="${r.box}">copy</button></div>

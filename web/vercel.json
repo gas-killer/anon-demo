@@ -8,6 +8,9 @@
     },
     "api/relay/deposit.js": {
       "maxDuration": 120
+    },
+    "api/relay/sweep.js": {
+      "maxDuration": 180
     }
   }
 }

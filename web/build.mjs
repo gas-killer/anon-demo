@@ -4,8 +4,11 @@
 //
 //   node build.mjs            (RELAYER_ADDRESS overrides the relay address the page pins)
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const here = new URL('.', import.meta.url);
 const dep = JSON.parse(readFileSync(new URL('../deployments/11155111.json', here), 'utf8'));
@@ -28,7 +31,7 @@ patch('brand icon', '<span class="brand"><svg class="tk" aria-hidden="true"><use
 patch('brand', '<b>anon.wei</b>', '<b>Private ETH</b><span class="gk-tag">Gas Killer · Sepolia</span>');
 patch('hero copy',
   '<p>Shield ETH on Ethereum, Base or Robinhood Chain, pay anyone privately, and take out any part. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>',
-  '<p>Shield Sepolia ETH, pay anyone privately, and take out any part. Shields, sends and withdrawals all settle through Gas Killer: its operators check your proof off chain, so each costs a quarter to a third less gas than checking it on chain, and sends and withdrawals need no gas from you. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>');
+  '<p>Shield Sepolia ETH, pay anyone privately, and take out any part. Shields, sends, withdrawals and take-ins all settle through Gas Killer: its operators check your proof off chain, so each costs a quarter to over a third less gas than checking it on chain, and only a shield needs gas from you. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>');
 patch('hero facts', '<li>Served by a contract</li>', '<li>Settled by Gas Killer</li>');
 patch('footer links', /<nav aria-label="More">.*?<\/nav>/s,
   '<nav aria-label="More"><a href="https://gaskiller.xyz" rel="noopener">gaskiller.xyz</a><a href="https://github.com/src-company/tacit/blob/main/docs/EVM-POOL.md" rel="noopener">How the pool works</a><a href="https://anon.wei.limo" rel="noopener">anon.wei</a><button class="link" type="button" id="settings-open">Endpoints</button></nav>');
@@ -80,7 +83,7 @@ patch('login dialog', '<div class="toasts" id="toasts"',
   <div class="sheet-in">
     <div class="sheet-head"><h2 id="login-h" tabindex="-1">Try private ETH on Sepolia</h2></div>
     <form id="login-form" class="gk-login">
-      <p class="note">This demo settles shields, sends and withdrawals through Gas Killer, and pays the gas for sends and withdrawals. Enter your email to use it. We'll add you to the Gas Killer newsletter; unsubscribe any time.</p>
+      <p class="note">This demo settles shields, sends, withdrawals and take-ins through Gas Killer, and pays the gas for all but shields. Enter your email to use it. We'll add you to the Gas Killer newsletter; unsubscribe any time.</p>
       <input id="login-email" type="email" autocomplete="email" required placeholder="you@example.com" aria-label="Email">
       <button class="btn" type="submit" id="login-go">Continue</button>
       <p class="note" id="login-err" role="alert"></p>
@@ -143,7 +146,7 @@ const GK_REF = [
   { k: 'shield', label: 'Shield', note: 'your wallet sends it', direct: 671939, dtx: '0x0566a01d483059f37f6196e010f38d1b751b12bcaddfeb5d755bb9559b974d99', gk: 444437, gtx: '0xbfe32b1899228181b601dbb58f5e3c64ca360953df9d9c9e9942a48fd49cba8e' },
   { k: 'send', label: 'Send privately', note: 'combining parts costs the same', direct: 657227, dtx: '0xc25c8a663c79d885493082665e546fe8679e3e86f57d66359a345c76fdc9f106', gk: 423337, gtx: '0xfe49bb5f4ac04b9a5760fe096c9162e2e45260855d84bbdb30002f13c572ba22' },
   { k: 'withdraw', label: 'Withdraw', note: 'to a new address, change kept', direct: 861805, dtx: '0x8f8228268c4abbf87e26fa98a5b64a88c6fe538e10ba6e4a0affd2741e8b609d', gk: 634297, gtx: '0x19444933d00fc42e145e4369c900b774498438c49ba9171bd3f007a32806763e' },
-  { k: 'take', label: 'Take in', note: 'from a deposit address', direct: 637423, dtx: '0xc7e959d3667fc587a07fb0b616facaeedadff8d6ef7ebc26cbce713c898af8fc', why: 'Not yet: Gas Killer can't create the deposit box in a diff' },
+  { k: 'take', label: 'Take in', note: 'from a deposit address', direct: 637411, dtx: '0x132ef3f8234e26aa2b61ce3669b720b906de8ba3e9965867f91aa7ff92a6be07', gk: 394079, gtx: '0x12c0dcc1525e41c99758260f1bff3903e73e59124094f8cf9cec7f94ab92dca7' },
 ];
 const GK_GAS = (() => { try { return JSON.parse(localStorage.getItem('gk-gas-v1')) || {}; } catch { return {}; } })();
 function gkGasSave(h, g) {
@@ -160,7 +163,8 @@ function gkReceipt(c, h) {
   GK_RC[h] = null;
   Promise.all([batched(c, 'eth_getTransactionReceipt', [h]), batched(c, 'eth_getTransactionByHash', [h])]).then(([rc, tx]) => {
     if (!rc || !tx) { delete GK_RC[h]; return; }
-    GK_RC[h] = { used: BigInt(rc.gasUsed), gk: lc(tx.input).startsWith('0x' + hex(selector('verifyAndUpdate(bytes32,uint32,bytes,uint256,bytes4,uint256,address,address[])'))) };
+    // verifyAndUpdate, or verifyAndUpdateTree (0xae3fe74c) for a take-in settled as a nested tree.
+    GK_RC[h] = { used: BigInt(rc.gasUsed), gk: lc(tx.input).startsWith('0x' + hex(selector('verifyAndUpdate(bytes32,uint32,bytes,uint256,bytes4,uint256,address,address[])'))) || lc(tx.input).startsWith('0xae3fe74c') };
     paintActivitySoon();
   }).catch(() => setTimeout(() => { delete GK_RC[h]; }, 30_000));
 }
@@ -228,6 +232,20 @@ patch('done shows gas', '<span class="ok">${text}</span> ${txLink(c, h)}`); };',
 patch('deposit through Gas Killer: signer', '  async function transact({ ins, outs, ext = 0n', `  // Gas Killer demo: the operators sign a proven shield with its ETH as the task's value. → { to, data, direct },
   // 'stale' (prove again), or null (send it straight to the pool).
   const GK_STALE = '0x' + hex(selector('InvalidTransitionIndex()'));
+  // Gas Killer demo: a take-in (receive-box sweep) settled as a nested tree by the relayer, which pays its gas.
+  // → tx hash, 'stale' (prove again), or null (send it from the wallet as before).
+  async function gkSweep(npk, feeBps, tx, onStep) {
+    if (!keeper) return null;
+    let r;
+    try {
+      onStep('sending through the relay');
+      r = await keeperPost('/sweep', { npk: String(npk), feeBps, tx });
+    } catch { return null; }
+    if (r.status === 409 && r.body.stale) return 'stale';
+    if (r.status !== 200 || !/^0x[0-9a-f]{64}$/i.test(String(r.body.txHash))) { toast(\`\${r.body.error || 'Gas Killer could not settle this take-in'}. Sending it from your wallet instead.\`, true); return null; }
+    gkGasSave(r.body.txHash, r.body.gas);
+    return r.body.txHash;
+  }
   async function gkDeposit(tx, onStep) {
     if (!keeper || !signer) return null;
     let r;
@@ -251,7 +269,21 @@ patch('deposit through Gas Killer: send',
         catch (e) {
           if (gk && revertData(e).slice(0, 10) === GK_STALE) continue;`);
 patch('deposit through Gas Killer: gas', '        if (!h) continue;\n      }\n', '        if (!h) continue;\n        if (gk) gkGasSave(h, { used: null, direct: gk.direct });\n      }\n');
-patch('deposit through Gas Killer: wait', "signal: timeoutSignal(path === '/relay' ? 180_000 :", "signal: timeoutSignal(path === '/relay' || path === '/deposit' ? 180_000 :");
+patch('take-in through Gas Killer',
+  "const h = await sendSelf(chain.router, calldata(`sweepReceive(uint256,uint16,${TX_SIG})`, ['uint256', 'uint16', { tuple: TX_TYPES }], [npk, RECEIVE_FEE_BPS, txValues(tx)]), 0n, onStep);",
+  `const gk = await gkSweep(npk, RECEIVE_FEE_BPS, tx, onStep);
+        if (gk === 'stale') { onStep('another payment landed first, proving again'); continue; }
+        const h = gk || await sendSelf(chain.router, calldata(\`sweepReceive(uint256,uint16,\${TX_SIG})\`, ['uint256', 'uint16', { tuple: TX_TYPES }], [npk, RECEIVE_FEE_BPS, txValues(tx)]), 0n, onStep);`);
+// No keeper watches deposit addresses here: the owner takes a payment in, Gas Killer settles it, and there is no fee.
+patch('take-in copy: tab', 'From an exchange<small>up to 0.25%</small>', 'From an exchange<small>no fee</small>');
+patch('take-in copy: deposit address', 'The relay moves it into your private balance on that chain, usually within minutes, for up to 0.25%',
+  'Take it in once it arrives: Gas Killer settles it into your private balance with no fee, and this demo pays the gas');
+patch('take-in copy: payment link', 'A plain transfer lands in your private balance on the chain they pick, less a relay fee of up to 0.25%.',
+  'A plain transfer waits at your deposit address until you take it in, which Gas Killer settles with no fee.');
+patch('take-in copy: paid by box', "'It reaches their private balance within minutes (the relay takes up to 0.25%), or when they take it in themselves. '",
+  "'It reaches their private balance when they take it in. '");
+patch('take-in copy: pay by box', 'They receive it within minutes, less a relay fee of up to 0.25%.', 'It reaches them when they take it in.');
+patch('deposit through Gas Killer: wait', "signal: timeoutSignal(path === '/relay' ? 180_000 :", "signal: timeoutSignal(path === '/relay' || path === '/deposit' || path === '/sweep' ? 180_000 :");
 patch('deposit through Gas Killer: step', "'confirm in your wallet': 'Confirm in your wallet',", "'confirm in your wallet': 'Confirm in your wallet', 'gas killer is signing the deposit': 'Gas Killer is checking and signing it',");
 patch('shield copy', 'Proved here, then sent from your wallet on ${c.full}: no fee, you pay the gas.',
   'Proved here and signed by Gas Killer, then sent from your wallet on ${c.full}: no fee, you pay less gas than sending it straight to the pool.');
@@ -261,6 +293,15 @@ patch('gas table on start', 'restoreWallet();\nreadRegistry();\n', 'restoreWalle
 
 // ── re-pin the module script ───────────────────────────────────────────────────────────────────────────────────────────
 const m = /<script type="module">([\s\S]*?)<\/script>/.exec(page);
+// A patch that breaks the script's syntax would only show in the browser: check it parses before writing anything.
+{
+  const dir = mkdtempSync(join(tmpdir(), 'tgk-')), f = join(dir, 'page.mjs');
+  writeFileSync(f, m[1]);
+  try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
+  catch (e) { throw new Error(`the page's script does not parse after patching:
+${String(e.stderr).slice(0, 600)}`); }
+  finally { rmSync(dir, { recursive: true, force: true }); }
+}
 const pin = createHash('sha256').update(m[1], 'utf8').digest('base64');
 patch('script pin', /script-src 'sha256-[A-Za-z0-9+/=]+'/, `script-src 'sha256-${pin}'`);
 
