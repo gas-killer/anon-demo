@@ -51,7 +51,7 @@ patch('sign-in copy', 'One signature opens your Tacit key: the same key, with th
 patch('chains', /const relayAt = [^\n]*\nconst CHAINS = \[\n  (\{ chainId: 1, [^\n]*\n[^\n]*\n)[\s\S]*?\n\];/,
   (_, eth) => `const L1 = ${eth.trim().replace(/relay: relayAt\(''\)/, 'relay: null').replace(/,$/, '')};
 const CHAINS = [
-  { chainId: 11155111, key: 'sepolia', name: 'Sepolia', full: 'Sepolia', explorer: 'https://sepolia.etherscan.io', relay: '/api/relay', deployBlock: ${dep.deployBlock}, confirmations: 2, gasReserve: 10n ** 15n,
+  { chainId: 11155111, key: 'sepolia', name: 'Sepolia', full: 'Sepolia', explorer: 'https://sepolia.etherscan.io', relay: GK_API + '/relay', deployBlock: ${dep.deployBlock}, confirmations: 2, gasReserve: 10n ** 15n,
     rpc: ['https://ethereum-sepolia-rpc.publicnode.com', 'https://sepolia.drpc.org', 'https://sepolia.gateway.tenderly.co', 'https://1rpc.io/sepolia'] },
 ];`);
 patch('default chain', "chain: chainOf(readJson('tacit-pay-chain-v1')) || CHAINS[1]", "chain: chainOf(readJson('tacit-pay-chain-v1')) || CHAINS[0]");
@@ -97,6 +97,8 @@ patch('login styles', '</style>', `.gk-tag{margin-left:.6em;font-size:.72em;font
 </style>`);
 patch('login logic', '<script type="module">\n', `<script type="module">
 // ── email login (Gas Killer demo): one session cookie, set by /api/login, lets the page use /api/relay ──
+// Served at its own root or proxied under gaskiller.xyz/anon, where the site's own /api is not ours.
+const GK_API = location.pathname === '/anon' || location.pathname.startsWith('/anon/') ? '/anon/api' : '/api';
 let loginOpen = null;
 function gkLogin() {
   if (loginOpen) return loginOpen;
@@ -108,7 +110,7 @@ function gkLogin() {
       const go = document.getElementById('login-go');
       go.disabled = true; err.textContent = '';
       try {
-        const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('login-email').value }) });
+        const r = await fetch(GK_API + '/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('login-email').value }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || 'That did not work. Try again.');
         d.close(); loginOpen = null; resolve(true);
@@ -118,7 +120,7 @@ function gkLogin() {
   });
   return loginOpen;
 }
-fetch('/api/session').then((r) => { if (r.status === 401) gkLogin(); }).catch(() => {});
+fetch(GK_API + '/session').then((r) => { if (r.status === 401) gkLogin(); }).catch(() => {});
 `);
 
 // ── gas: every settlement against the same transaction sent straight to the pool ─────────────────────────────────────

@@ -12,5 +12,15 @@
     "api/relay/sweep.js": {
       "maxDuration": 180
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/anon",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/anon/api/:path*",
+      "destination": "/api/:path*"
+    }
+  ]
 }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iSwo3Z19U1sw7yv9V3a8W9H+bsYR7HoY0zt7QUZqtd8=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-y7b+DKaDCvJ41A0xHgoO4BJ9o+6FokV7yStDgo+Le4A=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Private ETH · Gas Killer</title>
@@ -887,6 +887,8 @@ async function gkPrices() {
   gkPaintGas();
 }
 // ── email login (Gas Killer demo): one session cookie, set by /api/login, lets the page use /api/relay ──
+// Served at its own root or proxied under gaskiller.xyz/anon, where the site's own /api is not ours.
+const GK_API = location.pathname === '/anon' || location.pathname.startsWith('/anon/') ? '/anon/api' : '/api';
 let loginOpen = null;
 function gkLogin() {
   if (loginOpen) return loginOpen;
@@ -898,7 +900,7 @@ function gkLogin() {
       const go = document.getElementById('login-go');
       go.disabled = true; err.textContent = '';
       try {
-        const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('login-email').value }) });
+        const r = await fetch(GK_API + '/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('login-email').value }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || 'That did not work. Try again.');
         d.close(); loginOpen = null; resolve(true);
@@ -908,7 +910,7 @@ function gkLogin() {
   });
   return loginOpen;
 }
-fetch('/api/session').then((r) => { if (r.status === 401) gkLogin(); }).catch(() => {});
+fetch(GK_API + '/session').then((r) => { if (r.status === 401) gkLogin(); }).catch(() => {});
 // ── bytes ──
 const te = new TextEncoder();
 const utf8 = (s) => te.encode(s);
@@ -2200,7 +2202,7 @@ const VERIFIER = '0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D';
 const L1 = { chainId: 1, key: 'ethereum', name: 'Ethereum', full: 'Ethereum', explorer: 'https://etherscan.io', relay: null, deployBlock: 26069245, confirmations: 3, gasReserve: 3n * 10n ** 15n,
     rpc: ['https://ethereum-rpc.publicnode.com', 'https://mainnet.gateway.tenderly.co', 'https://eth.drpc.org', 'https://1rpc.io/eth'] };
 const CHAINS = [
-  { chainId: 11155111, key: 'sepolia', name: 'Sepolia', full: 'Sepolia', explorer: 'https://sepolia.etherscan.io', relay: '/api/relay', deployBlock: 11956945, confirmations: 2, gasReserve: 10n ** 15n,
+  { chainId: 11155111, key: 'sepolia', name: 'Sepolia', full: 'Sepolia', explorer: 'https://sepolia.etherscan.io', relay: GK_API + '/relay', deployBlock: 11956945, confirmations: 2, gasReserve: 10n ** 15n,
     rpc: ['https://ethereum-sepolia-rpc.publicnode.com', 'https://sepolia.drpc.org', 'https://sepolia.gateway.tenderly.co', 'https://1rpc.io/sepolia'] },
 ];
 // The ceremony's proving key and the circuit's witness program: 176 contributions, then a Bitcoin block as beacon.
