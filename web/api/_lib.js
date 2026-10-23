@@ -1,7 +1,5 @@
-// Shared by the API routes: sessions, rate limits, the newsletter, the Gas Killer router, and a run lock.
+// Shared by the API routes: Gas Killer accounts, rate limits, the Gas Killer router, and a run lock.
 // Vercel does not route files that start with an underscore.
-
-import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export class HttpError extends Error {
   constructor(status, code, message, extra = {}) {
@@ -29,33 +27,29 @@ export const env = (k, d) => {
 
 export const clientIp = (request) => (request.headers.get('x-forwarded-for') ?? 'unknown').split(',')[0].trim();
 
-/* ------------------------------------------------------------------ sessions */
+/* ------------------------------------------------------------------ Gas Killer accounts */
 
-const COOKIE = 'gk_session';
-const SESSION_DAYS = 30;
-const b64u = (b) => Buffer.from(b).toString('base64url');
-const sign = (payload) => b64u(createHmac('sha256', env('SESSION_SECRET')).update(payload).digest());
+// The demo runs at gaskiller.xyz/anon, so the browser sends the site's Better Auth session cookie with every API call.
+// The site says whose session it is, as its own Game of Life API does. Nothing about the account is stored here.
+const SITE = () => env('GK_SITE_URL', 'https://gaskiller.xyz');
 
-export function sessionCookie(email, secure) {
-  const payload = b64u(JSON.stringify({ e: email, x: Date.now() + SESSION_DAYS * 86_400_000 }));
-  const value = `${payload}.${sign(payload)}`;
-  return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86_400}${secure ? '; Secure' : ''}`;
+/** The signed-in Gas Killer account ({ id, verified }), or null. */
+export async function accountOf(request) {
+  if (process.env.DEV_ACCOUNT) return { id: 'dev', verified: true }; // dev.mjs only: there is no site session on localhost
+  const cookie = request.headers.get('cookie');
+  if (!cookie || !/better-auth\.session_token=/.test(cookie)) return null;
+  const res = await fetch(`${SITE()}/api/auth/get-session?disableCookieCache=true`, { headers: { cookie } }).catch(() => null);
+  if (!res?.ok) return null;
+  const s = await res.json().catch(() => null);
+  return s?.user?.id ? { id: String(s.user.id), verified: !!s.user.emailVerified } : null;
 }
 
-/** The signed-in email, or null. */
-export function sessionOf(request) {
-  const raw = (request.headers.get('cookie') ?? '').split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
-  if (!raw) return null;
-  const [payload, mac] = raw.split('.');
-  if (!payload || !mac) return null;
-  const want = Buffer.from(sign(payload)), got = Buffer.from(mac);
-  if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
-  try {
-    const { e, x } = JSON.parse(Buffer.from(payload, 'base64url').toString());
-    return typeof e === 'string' && x > Date.now() ? e : null;
-  } catch {
-    return null;
-  }
+/** A confirmed account, as the Game of Life demo requires: 401 signed out, 403 until the email is confirmed. */
+export async function requireAccount(request) {
+  const a = await accountOf(request);
+  if (!a) throw new HttpError(401, 'UNAUTHENTICATED', 'Sign in to your Gas Killer account to use the demo.');
+  if (!a.verified) throw new HttpError(403, 'UNVERIFIED', 'Confirm your email to use the demo.');
+  return a;
 }
 
 /* ------------------------------------------------------------------ rate limits and the lock (Upstash when configured) */
@@ -117,24 +111,6 @@ export async function withLock(fn) {
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/* ------------------------------------------------------------------ newsletter (Paragraph), as on life.gaskiller.xyz */
-
-export async function subscribe(email) {
-  const key = process.env.PARAGRAPH_API_KEY;
-  if (!key) return console.warn('PARAGRAPH_API_KEY is not set; not subscribing', email.replace(/(.).*@/, '$1…@'));
-  const res = await fetch('https://public.api.paragraph.com/api/v1/subscribers', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
-  });
-  if (res.ok) return;
-  const text = await res.text();
-  if (res.status === 400 && /invalid/i.test(text) && !/exist|already/i.test(text)) {
-    throw new HttpError(400, 'INVALID_EMAIL', 'That email address was rejected. Check it and try again.');
-  }
-  if (!/exist|already/i.test(text)) console.warn('paragraph subscribe failed', res.status, text.slice(0, 300));
-}
 
 /* ------------------------------------------------------------------ Gas Killer router */
 

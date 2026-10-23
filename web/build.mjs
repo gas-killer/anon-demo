@@ -83,54 +83,70 @@ patch('relay error', "'The relay could not do that just now. Try again, or send 
 patch('receive copy 1', 'Send ETH here from an exchange or any wallet, on Ethereum, Base or Robinhood Chain.', 'Send Sepolia ETH here from any wallet.');
 patch('receive copy 2', 'Send only ETH, on Ethereum, Base or Robinhood Chain (the same address on all three).', 'Send only Sepolia ETH.');
 
-// ── email login, as on life.gaskiller.xyz ──────────────────────────────────────────────────────────────────────────────
-// The API answers 401 without a session; the page then asks for an email and retries.
-patch('relay asks for login',
+// ── Gas Killer accounts, as on gaskiller.xyz/life ─────────────────────────────────────────────────────────────────────
+// The relay needs a confirmed Gas Killer account: the API asks the site whose session cookie it got, and answers 401
+// (signed out) or 403 (email not confirmed). The page then shows the same choices the Game of Life demo does, and the
+// action stops there rather than being retried or quietly sent another way.
+patch('relay needs an account',
   "      const r = await fetch(keeper + path, { ...init, signal: timeoutSignal(path === '/relay' ? 180_000 : init.method === 'POST' ? 30_000 : 10_000) });\n",
-  "      const r = await fetch(keeper + path, { ...init, signal: timeoutSignal(path === '/relay' ? 180_000 : init.method === 'POST' ? 30_000 : 10_000) });\n      if (r.status === 401 && i < 3) { await gkLogin(); continue; }\n");
-patch('login dialog', '<div class="toasts" id="toasts"',
-  `<dialog class="sheet" id="sheet-login" aria-labelledby="login-h">
+  "      const r = await fetch(keeper + path, { ...init, signal: timeoutSignal(path === '/relay' ? 180_000 : init.method === 'POST' ? 30_000 : 10_000) });\n      if (r.status === 401 || r.status === 403) throw gkAccountNeeded(r.status === 403);\n");
+patch('relay error keeps the account prompt',
+  "        catch { await sync().catch(() => {}); throw new Error('The relay did not answer, and may still have sent it. Check Activity before sending again.'); }",
+  "        catch (e) { if (e.gkAccount) throw e; await sync().catch(() => {}); throw new Error('The relay did not answer, and may still have sent it. Check Activity before sending again.'); }");
+patch('wallet chip label', ": S.account ? short(S.account) : 'Sign in');", ": S.account ? short(S.account) : 'Connect wallet');");
+patch('account prompt', '<div class="toasts" id="toasts"',
+  `<dialog class="sheet gk-about" id="sheet-account" aria-labelledby="account-h">
   <div class="sheet-in">
-    <div class="sheet-head"><h2 id="login-h" tabindex="-1">Try private ETH on Sepolia</h2></div>
-    <form id="login-form" class="gk-login">
-      <p class="note">This demo settles shields, sends, withdrawals and take-ins through Gas Killer. Enter your email to use it. We'll add you to the Gas Killer newsletter; unsubscribe any time.</p>
-      <input id="login-email" type="email" autocomplete="email" required placeholder="you@example.com" aria-label="Email">
-      <button class="btn" type="submit" id="login-go">Continue</button>
-      <p class="note" id="login-err" role="alert"></p>
-    </form>
+    <div class="sheet-head"><h2 id="account-h">Sign in to Gas Killer</h2><button class="x" type="button" data-gk-close aria-label="Close">×</button></div>
+    <div data-acct="out">
+      <p>Shielding, sending, withdrawing and taking in through Gas Killer need a free Gas Killer account, as the Game of Life demo does. Gas Killer's relayer pays the gas for sends, withdrawals and take-ins.</p>
+      <a class="btn" href="https://gaskiller.xyz/login?next=/anon">Sign in</a>
+      <p class="note">No account yet? <a href="https://gaskiller.xyz/signup?next=/anon">Sign up</a>.</p>
+    </div>
+    <div data-acct="unverified" hidden>
+      <p>Click the link we emailed you to unlock the demo. You can resend it from your dashboard.</p>
+      <a class="btn" href="https://gaskiller.xyz/dashboard">Open your dashboard</a>
+    </div>
   </div>
 </dialog>
 <div class="toasts" id="toasts"`);
-patch('login styles', '</style>', `.gk-tag{margin-left:.6em;font-size:.72em;font-weight:500;opacity:.65;letter-spacing:.02em}
-.gk-login{display:grid;gap:.8rem;min-width:0}.gk-login input{box-sizing:border-box;width:100%;min-width:0;font:inherit;padding:.7rem .8rem;border-radius:.6rem;border:1px solid currentColor;background:transparent;color:inherit}
-#sheet-login::backdrop{backdrop-filter:blur(3px)}
+patch('account line', '    <div class="about-links">\n', '    <p class="gk-account" id="gk-account" hidden></p>\n    <div class="about-links">\n');
+patch('account link', '<a href="https://paragraph.com/@gaskiller" target="_blank" rel="noopener">Blog</a></nav>',
+  '<a href="https://paragraph.com/@gaskiller" target="_blank" rel="noopener">Blog</a><a id="gk-acct" href="https://gaskiller.xyz/login?next=/anon">Sign in</a></nav>');
+patch('account styles', '</style>', `.gk-account { margin: 16px 0 0; padding: 10px 14px; font-size: 14px; color: var(--mute); background: var(--card); border: 1px solid var(--hair-2); border-left: 2px solid var(--accent); border-radius: 8px; }
+.gk-account a, #sheet-account .note a { color: var(--accent); }
+#sheet-account .btn { text-decoration: none; }
 </style>`);
-patch('login logic', '<script type="module">\n', `<script type="module">
-// ── email login (Gas Killer demo): one session cookie, set by /api/login, lets the page use /api/relay ──
-// Served at its own root or proxied under gaskiller.xyz/anon, where the site's own /api is not ours.
-const GK_API = location.pathname === '/anon' || location.pathname.startsWith('/anon/') ? '/anon/api' : '/api';
-let loginOpen = null;
-function gkLogin() {
-  if (loginOpen) return loginOpen;
-  const d = document.getElementById('sheet-login'), f = document.getElementById('login-form'), err = document.getElementById('login-err');
-  loginOpen = new Promise((resolve) => {
-    d.addEventListener('cancel', (e) => e.preventDefault());
-    f.onsubmit = async (e) => {
-      e.preventDefault();
-      const go = document.getElementById('login-go');
-      go.disabled = true; err.textContent = '';
-      try {
-        const r = await fetch(GK_API + '/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('login-email').value }) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || 'That did not work. Try again.');
-        d.close(); loginOpen = null; resolve(true);
-      } catch (x) { err.textContent = x.message; } finally { go.disabled = false; }
-    };
-    d.showModal();
-  });
-  return loginOpen;
+patch('account logic', '<script type="module">\n', `<script type="module">
+// ── Gas Killer account (demo): the site's session, read through /anon/api/session ──
+// Served at its own root or proxied under gaskiller.xyz/anon, where the site's own /api is not ours. The account
+// lives on gaskiller.xyz, so anywhere else (the Vercel URL) is sent there; localhost stays for development.
+if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !(location.hostname === 'gaskiller.xyz' && location.pathname.startsWith('/anon'))) {
+  location.replace('https://gaskiller.xyz/anon' + location.hash);
 }
-fetch(GK_API + '/session').then((r) => { if (r.status === 401) gkLogin(); }).catch(() => {});
+const GK_API = location.pathname === '/anon' || location.pathname.startsWith('/anon/') ? '/anon/api' : '/api';
+function gkAccountShow(unverified) {
+  const d = document.getElementById('sheet-account');
+  d.querySelector('[data-acct="out"]').hidden = unverified;
+  d.querySelector('[data-acct="unverified"]').hidden = !unverified;
+  d.querySelector('#account-h').textContent = unverified ? 'Confirm your email' : 'Sign in to Gas Killer';
+  if (!d.open) d.showModal();
+}
+function gkAccountNeeded(unverified) {
+  gkAccountShow(unverified);
+  return Object.assign(new Error(unverified ? 'Confirm your email to use the demo.' : 'Sign in to your Gas Killer account to use the demo.'), { gkAccount: true });
+}
+fetch(GK_API + '/session').then((r) => r.json().catch(() => ({}))).then((s) => {
+  const line = document.getElementById('gk-account'), link = document.getElementById('gk-acct');
+  if (s.signedIn && s.verified) { link.textContent = 'Dashboard'; link.href = 'https://gaskiller.xyz/dashboard'; return; }
+  line.hidden = false;
+  if (s.signedIn) {
+    link.textContent = 'Dashboard'; link.href = 'https://gaskiller.xyz/dashboard';
+    line.innerHTML = 'Confirm your email to use the demo: click the link we emailed you, or resend it from your <a href="https://gaskiller.xyz/dashboard">dashboard</a>.';
+  } else {
+    line.innerHTML = 'Using the demo needs a free Gas Killer account, as the Game of Life does. <a href="https://gaskiller.xyz/login?next=/anon">Sign in</a> or <a href="https://gaskiller.xyz/signup?next=/anon">sign up</a>.';
+  }
+}).catch(() => {});
 `);
 
 // ── gas: every settlement against the same transaction sent straight to the pool ─────────────────────────────────────
@@ -252,7 +268,7 @@ patch('deposit through Gas Killer: signer', '  async function transact({ ins, ou
     try {
       onStep('sending through the relay');
       r = await keeperPost('/sweep', { npk: String(npk), feeBps, tx });
-    } catch { return null; }
+    } catch (e) { if (e.gkAccount) throw e; return null; }
     if (r.status === 409 && r.body.stale) return 'stale';
     if (r.status !== 200 || !/^0x[0-9a-f]{64}$/i.test(String(r.body.txHash))) { toast(\`\${r.body.error || 'Gas Killer could not settle this take-in'}. Sending it from your wallet instead.\`, true); return null; }
     gkGasSave(r.body.txHash, r.body.gas);
@@ -265,7 +281,7 @@ patch('deposit through Gas Killer: signer', '  async function transact({ ins, ou
       await signer.ready();
       onStep('gas killer is signing the deposit');
       r = await keeperPost('/deposit', { tx, from: signer.address });
-    } catch { return null; }
+    } catch (e) { if (e.gkAccount) throw e; return null; }
     if (r.status === 409 && r.body.stale) return 'stale';
     const p = r.body.payload;
     if (r.status !== 200 || !p) { toast(\`\${r.body.error || 'Gas Killer could not sign this shield'}. Sending it straight to the pool instead.\`, true); return null; }

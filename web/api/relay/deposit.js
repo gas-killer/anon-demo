@@ -1,7 +1,7 @@
 // POST /api/relay/deposit  { tx, from }: a proven shield, signed by Gas Killer's operators for the user's wallet to send.
 //
 // A shield carries the user's ETH, so the relayer cannot send it. Instead:
-// 1. Signed-in, rate-limited, and only the pool's transact() with ETH in, no relayer and no fee.
+// 1. A confirmed Gas Killer account (gaskiller.xyz's own session), rate-limited, and only the pool's transact() with ETH in, no relayer and no fee.
 // 2. Checked on chain from the user's address with its ETH (a stale proof is answered 409 { stale }).
 // 3. The Gas Killer router runs it off chain with that ETH as the task's value, and the operators sign the diff
 //    together with the value (solidity-sdk#106): the settlement lands only with exactly the deposit's ETH.
@@ -12,7 +12,7 @@
 
 import { createPublicClient, http, decodeFunctionData, isAddress } from 'viem';
 import { sepolia } from 'viem/chains';
-import { HttpError, json, fail, sessionOf, rateLimit, clientIp, gkSubmit, gkWait } from '../_lib.js';
+import { HttpError, json, fail, requireAccount, rateLimit, clientIp, gkSubmit, gkWait } from '../_lib.js';
 import { POOL_ABI, rpcUrl, big, txOf, transactData, poolError, refuse, unsigned } from '../_pool.js';
 import { POOL } from '../_config.js';
 
@@ -20,9 +20,8 @@ const ZERO = '0x0000000000000000000000000000000000000000';
 
 export async function POST(request) {
   try {
-    const email = sessionOf(request);
-    if (!email) throw new HttpError(401, 'SIGN_IN', 'Sign in with your email first.');
-    await rateLimit(`relay-email:${email}`, 30, "You've sent a lot of payments this hour. Come back a little later.");
+    const user = await requireAccount(request);
+    await rateLimit(`relay-account:${user.id}`, 30, "You've sent a lot of payments this hour. Come back a little later.");
     await rateLimit(`relay-ip:${clientIp(request)}`, 60, 'Lots of payments from here this hour. Come back a little later.');
 
     const body = await request.json().catch(() => ({}));
@@ -50,7 +49,7 @@ export async function POST(request) {
     const call = decodeFunctionData({ abi: POOL_ABI, data: p.data });
     if (call.functionName !== 'verifyAndUpdate' || String(call.args[4]).toLowerCase() !== data.slice(0, 10).toLowerCase()) throw new Error('payload is not a settlement of transact()');
 
-    console.log(`signed a ${value} wei deposit for ${email.replace(/(.).*@/, '$1…@')} (task ${taskId}, est. gas ${p.estimated_gas ?? '?'}, direct ${direct ?? '?'})`);
+    console.log(`signed a ${value} wei deposit (task ${taskId}, est. gas ${p.estimated_gas ?? '?'}, direct ${direct ?? '?'})`);
     return json(200, {
       payload: { to: POOL, data: p.data, value: String(value), gas: p.estimated_gas == null ? null : String(p.estimated_gas) },
       gas: { direct: direct == null ? null : String(direct) },

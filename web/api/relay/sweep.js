@@ -1,7 +1,7 @@
 // POST /api/relay/sweep  { npk, feeBps, tx }: a proven take-in (a receive-box sweep), landed through Gas Killer.
 //
 // The ETH is already at the deposit address, so the sweep carries none and the relayer can send it, as for a send:
-// 1. Signed-in, rate-limited, and only a sweep that pays no relayer and no fee.
+// 1. A confirmed Gas Killer account (gaskiller.xyz's own session), rate-limited, and only a sweep that pays no relayer and no fee.
 // 2. Checked on chain first (a stale proof is answered 409 { stale } so the page proves again).
 // 3. The Gas Killer router traces the router's sweepReceive as a nested tree: the router's frame creates and closes
 //    the box for real, the pool's frame is the deposit, and the operators sign the tree's root.
@@ -13,7 +13,7 @@
 import { createPublicClient, createWalletClient, http, encodeFunctionData, parseAbi } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
-import { HttpError, json, fail, env, sessionOf, rateLimit, withLock, clientIp, gkSubmit, gkWait } from '../_lib.js';
+import { HttpError, json, fail, env, requireAccount, rateLimit, withLock, clientIp, gkSubmit, gkWait } from '../_lib.js';
 import { rpcUrl, big, txOf, poolError, refuse, unsigned } from '../_pool.js';
 import { ROUTER, RELAYER } from '../_config.js';
 
@@ -26,9 +26,8 @@ const ZERO = '0x0000000000000000000000000000000000000000';
 
 export async function POST(request) {
   try {
-    const email = sessionOf(request);
-    if (!email) throw new HttpError(401, 'SIGN_IN', 'Sign in with your email first.');
-    await rateLimit(`relay-email:${email}`, 30, "You've sent a lot of payments this hour. Come back a little later.");
+    const user = await requireAccount(request);
+    await rateLimit(`relay-account:${user.id}`, 30, "You've sent a lot of payments this hour. Come back a little later.");
     await rateLimit(`relay-ip:${clientIp(request)}`, 60, 'Lots of payments from here this hour. Come back a little later.');
 
     const body = await request.json().catch(() => ({}));
@@ -73,7 +72,7 @@ export async function POST(request) {
       // Hold the lock until it lands, so the next settlement is computed on top of it.
       const receipt = await pub.waitForTransactionReceipt({ hash, timeout: 60_000 }).catch(() => null);
       if (receipt && receipt.status !== 'success') throw new HttpError(502, 'SETTLEMENT_REVERTED', 'The settlement reverted. Try again.');
-      console.log(`swept ${hash} for ${email.replace(/(.).*@/, '$1…@')} (task ${taskId}, gas ${receipt?.gasUsed ?? '?'}, direct ${direct ?? '?'})`);
+      console.log(`swept ${hash} (task ${taskId}, gas ${receipt?.gasUsed ?? '?'}, direct ${direct ?? '?'})`);
       return { hash, used: receipt?.gasUsed ?? null, direct };
     });
     return json(200, { txHash: settled.hash, gas: { used: settled.used == null ? null : String(settled.used), direct: settled.direct == null ? null : String(settled.direct) } });
