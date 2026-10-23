@@ -27,12 +27,23 @@ function patch(name, from, to, count = 1) {
 patch('title', '<title>anon.wei</title>', '<title>Private ETH · Gas Killer</title>');
 patch('description', /<meta name="description" content="[^"]*">/,
   '<meta name="description" content="A Sepolia demo: Tacit\'s private ETH pool with Gas Killer settlement. Shield ETH, pay anyone privately, withdraw any part. Proved in your browser; shields, sends and withdrawals settled by Gas Killer.">');
-patch('brand icon', '<span class="brand"><svg class="tk" aria-hidden="true"><use href="#tk-tac"/></svg>', '<span class="brand"><svg class="tk" aria-hidden="true"><use href="#tk-peth"/></svg>');
-patch('brand', '<b>anon.wei</b>', '<b>Private ETH</b><span class="gk-tag">Gas Killer · Sepolia</span>');
-patch('hero copy',
-  '<p>Shield ETH on Ethereum, Base or Robinhood Chain, pay anyone privately, and take out any part. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>',
-  '<p>Shield Sepolia ETH, pay anyone privately, and take out any part. Shields, sends, withdrawals and take-ins all settle through Gas Killer: its operators check your proof off chain, so each costs a quarter to over a third less gas than checking it on chain, and only a shield needs gas from you. Who you pay and how much stay hidden; shielding and withdrawing show on chain.</p>');
-patch('hero facts', '<li>Served by a contract</li>', '<li>Settled by Gas Killer</li>');
+// The header and hero follow gaskiller.xyz/life: the Gas Killer wordmark and links, then an eyebrow, a testnet chip, the
+// title, a lede and "What is…" buttons. Links are absolute so the page works proxied at gaskiller.xyz/anon or on its own.
+patch('header', '<span class="brand"><svg class="tk" aria-hidden="true"><use href="#tk-tac"/></svg><b>anon.wei</b></span>',
+  `<a class="gk-brand" href="https://gaskiller.xyz/" aria-label="Gas Killer home"><img src="https://gaskiller.xyz/brand/gk-wordmark-transparent.png" alt="Gas Killer" width="200" height="200"></a>
+    <nav class="gk-nav" aria-label="Gas Killer"><a href="https://gaskiller.xyz/life">Game of Life</a><a href="https://gaskiller.xyz/analyzer">Gas Analyzer</a><a href="https://gaskiller.xyz/docs">Docs</a><a href="https://paragraph.com/@gaskiller" target="_blank" rel="noopener">Blog</a></nav>`);
+patch('hero', /<section class="hero">[\s\S]*?<\/section>/,
+  `<section class="hero">
+    <div class="hero-top"><p class="eyebrow">Private ETH · settled by Gas Killer</p><span class="gk-chip"><span class="gk-dot"></span>Sepolia testnet</span></div>
+    <h1>Tacit's private ETH pool</h1>
+    <p class="hero-lede">Shield ETH, pay anyone privately, and take out any part. Who you pay and how much stay hidden. Every transaction carries a zero-knowledge proof, and checking it on chain is most of the <strong>640–860k gas</strong> each one costs. Here Gas Killer's operators check it off chain instead, so shields, sends, withdrawals and take-ins all cost <strong>26–38% less</strong>, and only a shield needs gas from you.</p>
+    <div class="about-links">
+      <button type="button" class="about-btn" data-gk-open="gk-about-tacit">What is Tacit?</button>
+      <button type="button" class="about-btn" data-gk-open="gk-about-gk">What is Gas Killer?</button>
+      <a class="about-btn" href="https://anon.wei.limo" target="_blank" rel="noopener">The original: anon.wei ↗</a>
+      <a class="about-btn" href="https://tacit.finance" target="_blank" rel="noopener">tacit.finance ↗</a>
+    </div>
+  </section>`);
 patch('footer links', /<nav aria-label="More">.*?<\/nav>/s,
   '<nav aria-label="More"><a href="https://gaskiller.xyz" rel="noopener">gaskiller.xyz</a><a href="https://github.com/src-company/tacit/blob/main/docs/EVM-POOL.md" rel="noopener">How the pool works</a><a href="https://anon.wei.limo" rel="noopener">anon.wei</a><button class="link" type="button" id="settings-open">Endpoints</button></nav>');
 patch('footer credit', '<span id="served">anon.wei · an onchain page</span>',
@@ -292,6 +303,194 @@ patch('shield copy', 'Proved here, then sent from your wallet on ${c.full}: no f
 patch('activity reads receipts', '    if (r.ext === undefined || (r.c.chainId === 1', '    gkReceipt(r.c, r.tx);\n    if (r.ext === undefined || (r.c.chainId === 1');
 patch('activity shows gas', '${txLink(r.c, r.tx)}</div></li>', '${txLink(r.c, r.tx)}</div>${gkRowGas(r)}</li>');
 patch('gas table on start', 'restoreWallet();\nreadRegistry();\n', 'restoreWallet();\nreadRegistry();\ngkPrices();\n');
+
+// ── the Gas Killer look (gaskiller.xyz/life) ────────────────────────────────────────────────────────────────────────────
+// Dark only, the site's fonts and tokens, cards with a hard offset shadow, the green accent, and the two-column stage.
+// Applied as overrides after anon.wei's own CSS, so its layout rules stay and only the look changes.
+patch('dark only', '<html lang="en">', '<html lang="en" data-theme="dark">');
+patch('color scheme', '<meta name="color-scheme" content="light dark">', '<meta name="color-scheme" content="dark">');
+patch('theme colour', /<meta name="theme-color" content="#E8E0CC"[^>]*>\n<meta name="theme-color" content="#15130E"[^>]*>/,
+  '<meta name="theme-color" content="#09090b">');
+patch('favicon', /<link rel="icon" href="data:image\/svg\+xml[^"]*">/, '<link rel="icon" href="https://gaskiller.xyz/icon.png">');
+patch('fonts and wordmark allowed', "img-src data:; style-src 'unsafe-inline';",
+  "img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;");
+patch('fonts', '<style>\n', `<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+`);
+patch('gk look', '</style>', `/* ── Gas Killer look: tokens and fonts from gaskiller.xyz/life ── */
+:root {
+  --paper: #09090b !important; --card: #111114 !important; --field: #16161b !important; --ink: #f4f4f5 !important;
+  --mute: #a1a1aa !important; --hair: #26262c !important; --hair-2: #34343c !important; --chip: #16161b !important;
+  --orange: #34d399 !important; --warn: #f97316 !important; --eth: #34d399 !important; --ok: #34d399 !important; --err: #f87171 !important;
+  --scrim: rgba(0, 0, 0, .7) !important; --lift: 4px 4px 0 #1b1b21 !important;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  --serif: "Chakra Petch", "Space Grotesk", system-ui, sans-serif !important;
+  --sans: "Space Grotesk", system-ui, sans-serif; --dim: #71717a; --shadow: #1b1b21; --accent: #34d399; --accent-ink: #052e1f;
+  color-scheme: dark !important;
+}
+html, body { background: #000; }
+body { font: 15px/1.55 var(--sans); letter-spacing: 0; background-image: none; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline-color: var(--accent); }
+.shell { max-width: 1120px; }
+a { text-decoration-color: var(--hair-2); }
+
+/* header: sticky and full-bleed, as on the site */
+.top { position: sticky; top: 0; z-index: 9; min-height: 64px; padding: 0 max(16px, calc(50vw - 560px)); margin: 0 calc(50% - 50vw);
+  background: rgba(0, 0, 0, .7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.gk-brand { display: block; flex: none; }
+.gk-brand img { display: block; height: 40px; width: auto; transition: opacity .15s; }
+.gk-brand:hover img { opacity: .8; }
+.gk-nav { display: flex; gap: 28px; margin-left: auto; }
+.gk-nav a { color: var(--mute); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.gk-nav a:hover { color: #fff; }
+#wallet { min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: #fff; color: #000; font: 600 14px var(--sans); }
+#wallet:hover { background: #e4e4e7; }
+#wallet .dot { background: #a1a1aa; } #wallet .dot.on { background: #059669; } #wallet .dot.live { background: #f59e0b; }
+@media (max-width: 760px) { .gk-nav { display: none; } .gk-brand img { height: 34px; } }
+
+/* hero */
+.hero, .keyed .hero { display: block; padding: 40px 0 28px; max-width: 780px; }
+.paying .hero { display: none; }
+.hero-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; }
+.hero .eyebrow { margin: 0; font: 13px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: .08em; }
+.gk-chip { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font: 12px var(--mono); color: var(--mute);
+  border: 1px solid var(--hair-2); background: var(--paper); padding: 4px 10px; border-radius: 999px; }
+.gk-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.hero h1 { font: 700 clamp(30px, 5vw, 48px)/1.08 var(--serif); letter-spacing: -.01em; margin: 0; }
+.hero .hero-lede { color: var(--mute); font-size: 18px; margin: 18px 0 0; max-width: none; }
+.hero-lede strong { color: var(--ink); font-weight: 600; }
+.about-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.about-btn { font: 600 15px var(--sans); color: var(--accent); background: transparent; border: 1px solid #1f5b45; border-radius: 999px;
+  padding: 8px 16px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.about-btn:hover { background: rgba(52, 211, 153, .08); border-color: var(--accent); }
+
+/* One chain only: its tab says nothing the testnet chip doesn't. */
+#chains { display: none; }
+
+/* stage: the app beside Activity and the device, the gas table below */
+main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+main > .card { margin: 0; }
+main > .card.app { grid-column: 1; grid-row: 1 / span 2; }
+main > [aria-labelledby="activity-h"] { grid-column: 2; grid-row: 1; }
+main > [aria-labelledby="device-h"] { grid-column: 2; grid-row: 2; }
+main > [aria-labelledby="gk-gas-h"] { grid-column: 1 / -1; grid-row: 3; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } main > .card { grid-column: 1 !important; grid-row: auto !important; } }
+
+/* cards, headings, controls */
+.card { background: var(--card); border: 2px solid var(--hair); border-radius: 10px; box-shadow: 4px 4px 0 var(--shadow); padding: 22px; }
+.card.app { border-color: var(--hair-2); box-shadow: 4px 4px 0 var(--shadow); }
+.card-h h2, .sheet-head h2 { font: 700 24px/1.1 var(--serif); letter-spacing: -.01em; }
+.card-h span, .lbl { font-family: var(--mono); }
+.bal .v { font: 500 30px/1.1 var(--mono); }
+.bal .v.t, .req-a, .req-to { font-family: var(--serif); font-weight: 700; }
+.seg { border: 1px solid var(--hair-2); border-radius: 8px; overflow: hidden; }
+.seg button { font-family: var(--sans); font-weight: 500; }
+.seg button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.seg.sub { border-color: var(--hair); }
+.seg.sub button[aria-selected="true"] { background: var(--field); color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
+.amt, textarea, .gk-login input { background: var(--field); border: 1px solid var(--hair-2); border-radius: 8px; }
+.amt:focus-within, textarea:focus, .gk-login input:focus { border-color: var(--accent); outline: none; }
+.btn { border: 2px solid #6ee7b7; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: 700 17px var(--serif);
+  box-shadow: 4px 4px 0 #065f46; transition: transform .08s, box-shadow .08s; }
+@media (hover: hover) { .btn:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #065f46; } }
+.btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #065f46; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--hair-2); box-shadow: none; font: 500 14px var(--sans); }
+@media (hover: hover) { .btn.ghost:hover:not(:disabled) { background: transparent; color: var(--accent); border-color: var(--accent); transform: none; box-shadow: none; } }
+.opt, .picker button, .addr, .req, .callout, .chip { border-radius: 8px; }
+.opt:hover:not(:disabled), .picker button:hover { border-color: var(--accent); }
+.opt.main { border-color: #1f5b45; }
+.callout { background: var(--field); border-left: 2px solid var(--accent); }
+.link:hover, .lbl button:hover, footer a:hover { color: var(--accent); }
+dialog.sheet { background: var(--card); border: 2px solid var(--hair-2); border-radius: 12px; box-shadow: 6px 6px 0 var(--shadow); }
+.toast { background: var(--card); color: var(--ink); border: 2px solid var(--hair-2); border-radius: 8px; box-shadow: 4px 4px 0 var(--shadow); }
+.toast.bad { background: #1f0d10; color: #fecaca; border-color: #7f1d1d; }
+.meter { border-radius: 2px; }
+.gk-t th { font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+
+/* what happens when you click */
+.gk-how { margin-top: 36px; }
+.gk-how h2 { font: 700 24px/1.1 var(--serif); margin: 0; }
+.gk-how ol { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.gk-how li { padding: 18px; margin: 0; }
+.gk-how .n { font: 13px var(--mono); color: var(--accent); }
+.gk-how h3 { font: 700 18px/1.2 var(--serif); margin: 6px 0 8px; }
+.gk-how p { color: var(--mute); font-size: 14px; margin: 0; }
+.gk-how code, .gk-about code { font: .88em var(--mono); background: var(--field); border: 1px solid var(--hair); padding: .05em .35em; border-radius: 4px; }
+@media (max-width: 900px) { .gk-how ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .gk-how ol { grid-template-columns: 1fr; } .hero .hero-lede { font-size: 16px; } .hero { padding-top: 24px; } }
+
+/* "What is…" dialogs */
+dialog.gk-about { width: min(640px, calc(100vw - 32px)); }
+.gk-about h2 { font: 700 22px/1.15 var(--serif); margin: 0; }
+.gk-about h3 { font: 700 17px var(--serif); margin: 22px 0 6px; color: var(--accent); }
+.gk-about p, .gk-about li { color: var(--mute); font-size: 15px; }
+.gk-about p { margin: 12px 0; }
+.gk-about strong { color: var(--ink); font-weight: 600; }
+.gk-about ul { padding-left: 20px; margin: 8px 0; }
+.gk-about li { margin-bottom: 6px; }
+.gk-about .dialog-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; }
+.gk-about .dialog-links { display: inline-flex; flex-wrap: wrap; gap: 14px; }
+.gk-about .dialog-links a { color: var(--accent); text-decoration: none; font-weight: 500; }
+.gk-about .dialog-links a:hover { text-decoration: underline; }
+footer { color: var(--dim); border-top-color: var(--hair); }
+</style>`);
+patch('what happens when you click', '  </main>\n', `  </main>
+
+  <section class="gk-how" aria-labelledby="gk-how-h">
+    <h2 id="gk-how-h">What happens when you click</h2>
+    <ol>
+      <li class="card"><span class="n">01</span><h3>Prove</h3><p>Your browser proves the payment with Tacit's ceremony key: that you own the notes you spend and that the amounts add up. Your key never leaves this tab.</p></li>
+      <li class="card"><span class="n">02</span><h3>Request</h3><p>The demo asks the Gas Killer router to run the pool's <code>transact()</code> on that proof. A take-in runs the router's sweep instead, which also opens your deposit box.</p></li>
+      <li class="card"><span class="n">03</span><h3>Check off chain</h3><p>Gas Killer's operators each run the real contract code, proof check included, against Sepolia state, and sign the storage diff it produces.</p></li>
+      <li class="card"><span class="n">04</span><h3>Verify and write</h3><p>One <code>verifyAndUpdate</code> checks the operators' quorum signature and writes the diff: new notes, spent markers and the new root. The proof's pairing check never runs on chain.</p></li>
+    </ol>
+  </section>
+`);
+patch('about dialogs', '<div class="toasts" id="toasts"', `<dialog class="sheet gk-about" id="gk-about-tacit" aria-labelledby="gk-about-tacit-h">
+  <div class="sheet-in">
+    <div class="sheet-head"><h2 id="gk-about-tacit-h">What is Tacit?</h2><button class="x" type="button" data-gk-close aria-label="Close">×</button></div>
+    <p>Tacit is a private payments pool for ETH. You shield ETH into it, and it becomes notes that only your key can open. You can pay anyone else in the pool, or take ETH back out to any address, and nothing on chain links the two ends.</p>
+    <h3>How it stays private</h3>
+    <p>Every transaction carries a Groth16 zero-knowledge proof, made in your browser, that you own the notes you spend and that the amounts add up. The pool checks the proof and records new notes and spent-note markers (nullifiers), never who paid whom or how much.</p>
+    <h3>This demo</h3>
+    <p>The page is <a href="https://anon.wei.limo" target="_blank" rel="noopener">anon.wei</a>, a Tacit app (MIT), and the pool is Tacit's with Gas Killer settlement added, running on Sepolia. Demo keys are separate from Tacit keys, so nothing here can touch a real Tacit balance. Neither project runs or endorses this copy.</p>
+    <div class="dialog-actions">
+      <span class="dialog-links"><a href="https://tacit.finance" target="_blank" rel="noopener">tacit.finance ↗</a><a href="https://anon.wei.limo" target="_blank" rel="noopener">The original on anon.wei ↗</a><a href="https://github.com/src-company/tacit/blob/main/docs/EVM-POOL.md" target="_blank" rel="noopener">How the pool works ↗</a></span>
+      <button class="btn ghost sm" type="button" data-gk-close>Close</button>
+    </div>
+  </div>
+</dialog>
+<dialog class="sheet gk-about" id="gk-about-gk" aria-labelledby="gk-about-gk-h">
+  <div class="sheet-in">
+    <div class="sheet-head"><h2 id="gk-about-gk-h">What is Gas Killer?</h2><button class="x" type="button" data-gk-close aria-label="Close">×</button></div>
+    <p>Gas Killer makes smart contracts cheaper to run without rewriting them. Gas Killer's operators simulate a transaction off chain and write back only the storage changes it produces. On chain, the contract checks one aggregate signature from the operators and applies those changes, so heavy computation turns into a single signature check.</p>
+    <h3>On this pool</h3>
+    <p>The heavy part of every Tacit transaction is checking its zero-knowledge proof, about 254k gas of pairing math. Gas Killer's operators run that check off chain, so a shield, send, withdrawal or take-in costs <strong>26–38% less</strong>. The pool gained one import and one modifier; its proofs, notes and wallet are Tacit's own.</p>
+    <h3>Why teams use it</h3>
+    <ul>
+      <li><strong>One line of Solidity.</strong> Inherit the Gas Killer SDK and mark the expensive function. No new language, no rewrite.</li>
+      <li><strong>Verifiable.</strong> Results are signed by the operator quorum and checked on chain. Operators who return wrong outputs are rejected and slashed.</li>
+      <li><strong>Never a bottleneck.</strong> If the network is unavailable, the same transaction still runs on chain as normal.</li>
+      <li><strong>Past the gas limit.</strong> Computation that doesn't fit in a transaction or a block can still settle on chain.</li>
+    </ul>
+    <div class="dialog-actions">
+      <span class="dialog-links"><a href="https://gaskiller.xyz/docs">Read the docs →</a><a href="https://gaskiller.xyz/life">Game of Life demo →</a></span>
+      <button class="btn ghost sm" type="button" data-gk-close>Close</button>
+    </div>
+  </div>
+</dialog>
+<div class="toasts" id="toasts"`);
+patch('about dialogs open', '<script type="module">\n', `<script type="module">
+// ── "What is…" dialogs (Gas Killer demo) ──
+document.addEventListener('click', (e) => {
+  const open = e.target.closest?.('[data-gk-open]');
+  if (open) return document.getElementById(open.dataset.gkOpen)?.showModal();
+  if (e.target.closest?.('[data-gk-close]')) return e.target.closest('dialog')?.close();
+  if (e.target.matches?.('dialog.gk-about')) e.target.close(); // a click on the backdrop
+});
+`);
 
 // ── re-pin the module script ───────────────────────────────────────────────────────────────────────────────────────────
 const m = /<script type="module">([\s\S]*?)<\/script>/.exec(page);
