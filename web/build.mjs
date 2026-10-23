@@ -35,13 +35,12 @@ patch('header', '<span class="brand"><svg class="tk" aria-hidden="true"><use hre
 patch('hero', /<section class="hero">[\s\S]*?<\/section>/,
   `<section class="hero">
     <div class="hero-top"><p class="eyebrow">Private ETH · settled by Gas Killer</p><span class="gk-chip"><span class="gk-dot"></span>Sepolia testnet</span></div>
-    <h1>Tacit's private ETH pool</h1>
-    <p class="hero-lede">Shield ETH, pay anyone privately, and take out any part. Who you pay and how much stay hidden. Every transaction carries a zero-knowledge proof, and checking it on chain is most of the <strong>640–860k gas</strong> each one costs. Here Gas Killer's operators check it off chain instead, so shields, sends, withdrawals and take-ins all cost <strong>26–38% less</strong>, and only a shield needs gas from you.</p>
+    <h1>Private ETH, for less gas</h1>
+    <p class="hero-lede">Shield ETH, pay anyone privately, and take out any part. Who you pay and how much stay hidden. Every transaction carries a zero-knowledge proof, and checking it on chain is most of the <strong>640–860k gas</strong> each one costs. Here Gas Killer's operators check it off chain instead, so shields, sends, withdrawals and take-ins all cost <strong>26–38% less</strong>.</p>
     <div class="about-links">
-      <button type="button" class="about-btn" data-gk-open="gk-about-tacit">What is Tacit?</button>
+      <button type="button" class="about-btn" data-gk-open="gk-about-private">How does it stay private?</button>
       <button type="button" class="about-btn" data-gk-open="gk-about-gk">What is Gas Killer?</button>
-      <a class="about-btn" href="https://anon.wei.limo" target="_blank" rel="noopener">The original: anon.wei ↗</a>
-      <a class="about-btn" href="https://tacit.finance" target="_blank" rel="noopener">tacit.finance ↗</a>
+      <a class="about-btn" href="https://anon.wei.limo" target="_blank" rel="noopener">Inspired by anon.wei ↗</a>
     </div>
   </section>`);
 patch('footer links', /<nav aria-label="More">.*?<\/nav>/s,
@@ -94,7 +93,7 @@ patch('login dialog', '<div class="toasts" id="toasts"',
   <div class="sheet-in">
     <div class="sheet-head"><h2 id="login-h" tabindex="-1">Try private ETH on Sepolia</h2></div>
     <form id="login-form" class="gk-login">
-      <p class="note">This demo settles shields, sends, withdrawals and take-ins through Gas Killer, and pays the gas for all but shields. Enter your email to use it. We'll add you to the Gas Killer newsletter; unsubscribe any time.</p>
+      <p class="note">This demo settles shields, sends, withdrawals and take-ins through Gas Killer. Enter your email to use it. We'll add you to the Gas Killer newsletter; unsubscribe any time.</p>
       <input id="login-email" type="email" autocomplete="email" required placeholder="you@example.com" aria-label="Email">
       <button class="btn" type="submit" id="login-go">Continue</button>
       <p class="note" id="login-err" role="alert"></p>
@@ -448,16 +447,18 @@ patch('what happens when you click', '  </main>\n', `  </main>
     </ol>
   </section>
 `);
-patch('about dialogs', '<div class="toasts" id="toasts"', `<dialog class="sheet gk-about" id="gk-about-tacit" aria-labelledby="gk-about-tacit-h">
+patch('about dialogs', '<div class="toasts" id="toasts"', `<dialog class="sheet gk-about" id="gk-about-private" aria-labelledby="gk-about-private-h">
   <div class="sheet-in">
-    <div class="sheet-head"><h2 id="gk-about-tacit-h">What is Tacit?</h2><button class="x" type="button" data-gk-close aria-label="Close">×</button></div>
-    <p>Tacit is a private payments pool for ETH. You shield ETH into it, and it becomes notes that only your key can open. You can pay anyone else in the pool, or take ETH back out to any address, and nothing on chain links the two ends.</p>
-    <h3>How it stays private</h3>
-    <p>Every transaction carries a Groth16 zero-knowledge proof, made in your browser, that you own the notes you spend and that the amounts add up. The pool checks the proof and records new notes and spent-note markers (nullifiers), never who paid whom or how much.</p>
-    <h3>This demo</h3>
-    <p>The page is <a href="https://anon.wei.limo" target="_blank" rel="noopener">anon.wei</a>, a Tacit app (MIT), and the pool is Tacit's with Gas Killer settlement added, running on Sepolia. Demo keys are separate from Tacit keys, so nothing here can touch a real Tacit balance. Neither project runs or endorses this copy.</p>
+    <div class="sheet-head"><h2 id="gk-about-private-h">How does it stay private?</h2><button class="x" type="button" data-gk-close aria-label="Close">×</button></div>
+    <p>You shield ETH into a pool, and it becomes notes that only your key can open. You can pay anyone else in the pool, or take ETH back out to any address, and nothing on chain links the two ends.</p>
+    <h3>The proof</h3>
+    <p>Every transaction carries a zero-knowledge proof, made in your browser, that you own the notes you spend and that the amounts add up. The pool records new notes and spent-note markers, never who paid whom or how much. Your key never leaves this tab.</p>
+    <h3>What Gas Killer sees</h3>
+    <p>The same transaction that would otherwise go on chain: the proof and its public inputs. No keys, no note contents, nothing the chain wouldn't show. Its operators check the proof and sign what the pool should write, and the pool writes exactly that.</p>
+    <h3>What shows on chain</h3>
+    <p>Shielding shows the wallet and amount going in, and withdrawing shows the address and amount coming out, as with any private pool. Private payments between notes show neither.</p>
     <div class="dialog-actions">
-      <span class="dialog-links"><a href="https://tacit.finance" target="_blank" rel="noopener">tacit.finance ↗</a><a href="https://anon.wei.limo" target="_blank" rel="noopener">The original on anon.wei ↗</a><a href="https://github.com/src-company/tacit/blob/main/docs/EVM-POOL.md" target="_blank" rel="noopener">How the pool works ↗</a></span>
+      <span class="dialog-links"><a href="https://anon.wei.limo" target="_blank" rel="noopener">Inspired by anon.wei ↗</a></span>
       <button class="btn ghost sm" type="button" data-gk-close>Close</button>
     </div>
   </div>
