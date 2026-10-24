@@ -97,14 +97,19 @@ want the direct path for large withdrawals, or a fraud-proof window.
 
 | | |
 |---|---|
-| Pool (`TacitEvmPoolGK`) | [`0x0cFB996D3cFDD7582650c6B41cda4CB9c63C22D6`](https://sepolia.etherscan.io/address/0x0cFB996D3cFDD7582650c6B41cda4CB9c63C22D6) |
-| Router (`TacitEvmPoolRouterGK`) | [`0x31C457cDb23F968a7BfE5295987c80C96575805F`](https://sepolia.etherscan.io/address/0x31C457cDb23F968a7BfE5295987c80C96575805F) |
-| Verifier (ceremony) | [`0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D`](https://sepolia.etherscan.io/address/0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D) |
+| Pool (`TacitEvmPoolGK`) | [`0x0cFB996D3cFDD7582650c6B41cda4CB9c63C22D6`](https://sepolia.etherscan.io/address/0x0cFB996D3cFDD7582650c6B41cda4CB9c63C22D6#code) |
+| Router (`TacitEvmPoolRouterGK`) | [`0x31C457cDb23F968a7BfE5295987c80C96575805F`](https://sepolia.etherscan.io/address/0x31C457cDb23F968a7BfE5295987c80C96575805F#code) |
+| Verifier (ceremony) | [`0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D`](https://sepolia.etherscan.io/address/0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D#code) |
 | Gas Killer Schnorr registry | `0xC3550328D09EDC4dfda4f171fB1CE39269A2E4f0` (approval-capable, since 20 October) |
 | Gas Killer AVS | `0x0eF3c25243004C0F81Dc678c3411E619D61577ef` |
 | PoseidonT5 / Permit2 | the standard deterministic deployments |
 
 Deploy block and addresses: [`deployments/11155111.json`](deployments/11155111.json).
+
+All four are verified on Etherscan and Sourcify (exact match), including the deposit-box template the router creates
+(`TacitBoxGK`, [`0x5214…43B0`](https://sepolia.etherscan.io/address/0x521495b13fCC38256647132c4923461846BA43B0#code)). To verify a
+new deployment: `forge verify-contract <address> <path>:<name> --chain sepolia --verifier etherscan --watch` with
+`ETHERSCAN_API_KEY` set (constructor args from `broadcast/…/run-latest.json`), and `--verifier sourcify` for Sourcify.
 
 ## Run it
 

@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2oEvd/D1r6OWbxkwa9cs69hsDWWGCs37ywZEZzzNUd4=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vc5ZSGFUlXjnoe90D0Tx5qKjuRcxqbqLgO95HbQH9DQ=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>Private ETH · Gas Killer</title>
@@ -380,6 +380,7 @@ footer { color: var(--dim); border-top-color: var(--hair); }
     <div class="about-links">
       <button type="button" class="about-btn" data-gk-open="gk-about-private">How does it stay private?</button>
       <button type="button" class="about-btn" data-gk-open="gk-about-gk">What is Gas Killer?</button>
+      <a class="about-btn" href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Get Sepolia ETH ↗</a>
       <a class="about-btn" href="https://anon.wei.limo" target="_blank" rel="noopener">Inspired by anon.wei ↗</a>
     </div>
   </section>
@@ -3271,7 +3272,7 @@ function formShield(f) {
       <div class="amt text"><input id="f-sto" placeholder="${S.key ? 'Yourself · or tacit1…, bp1… or name.wei' : 'tacit1…, bp1… or name.wei'}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Shield to"></div>
       <div class="rcpt" id="f-rcpt" hidden></div>
       <button class="btn" type="button" id="f-go" disabled>${S.account ? 'Shield' : 'Connect a wallet'}</button>
-      <p class="note">${pal('face')}Proved here and signed by Gas Killer, then sent from your wallet on ${c.full}: no fee, you pay less gas than sending it straight to the pool. The deposit shows on chain, from your wallet; whose balance it lands in does not.${S.key ? '' : html` To shield into your own balance, <button class="link" type="button" id="f-open">sign in</button>.`}</p>`);
+      <p class="note">${pal('face')}Proved here and signed by Gas Killer, then sent from your wallet on ${c.full}: no fee, you pay less gas than sending it straight to the pool. Need Sepolia ETH? <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Get some free ↗</a>. The deposit shows on chain, from your wallet; whose balance it lands in does not.${S.key ? '' : html` To shield into your own balance, <button class="link" type="button" id="f-open">sign in</button>.`}</p>`);
     let wb = null;
     const amt = $('#f-samt'), to = $('#f-sto'), go = $('#f-go'), rc = $('#f-rcpt'), label = go.textContent;
     $('#f-conn')?.addEventListener('click', () => connectHere());

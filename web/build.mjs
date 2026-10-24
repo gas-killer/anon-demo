@@ -40,6 +40,7 @@ patch('hero', /<section class="hero">[\s\S]*?<\/section>/,
     <div class="about-links">
       <button type="button" class="about-btn" data-gk-open="gk-about-private">How does it stay private?</button>
       <button type="button" class="about-btn" data-gk-open="gk-about-gk">What is Gas Killer?</button>
+      <a class="about-btn" href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Get Sepolia ETH ↗</a>
       <a class="about-btn" href="https://anon.wei.limo" target="_blank" rel="noopener">Inspired by anon.wei ↗</a>
     </div>
   </section>`);
@@ -314,7 +315,7 @@ patch('take-in copy: pay by box', 'They receive it within minutes, less a relay 
 patch('deposit through Gas Killer: wait', "signal: timeoutSignal(path === '/relay' ? 180_000 :", "signal: timeoutSignal(path === '/relay' || path === '/deposit' || path === '/sweep' ? 180_000 :");
 patch('deposit through Gas Killer: step', "'confirm in your wallet': 'Confirm in your wallet',", "'confirm in your wallet': 'Confirm in your wallet', 'gas killer is signing the deposit': 'Gas Killer is checking and signing it',");
 patch('shield copy', 'Proved here, then sent from your wallet on ${c.full}: no fee, you pay the gas.',
-  'Proved here and signed by Gas Killer, then sent from your wallet on ${c.full}: no fee, you pay less gas than sending it straight to the pool.');
+  'Proved here and signed by Gas Killer, then sent from your wallet on ${c.full}: no fee, you pay less gas than sending it straight to the pool. Need Sepolia ETH? <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Get some free ↗</a>.');
 patch('activity reads receipts', '    if (r.ext === undefined || (r.c.chainId === 1', '    gkReceipt(r.c, r.tx);\n    if (r.ext === undefined || (r.c.chainId === 1');
 patch('activity shows gas', '${txLink(r.c, r.tx)}</div></li>', '${txLink(r.c, r.tx)}</div>${gkRowGas(r)}</li>');
 patch('gas table on start', 'restoreWallet();\nreadRegistry();\n', 'restoreWallet();\nreadRegistry();\ngkPrices();\n');
