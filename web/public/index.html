@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vc5ZSGFUlXjnoe90D0Tx5qKjuRcxqbqLgO95HbQH9DQ=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LerDJ2ZTPXclOGYY4ylHnKa9YcKpPm+5+nTge0y1WwY=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>Private ETH · Gas Killer</title>
@@ -255,19 +255,41 @@ body { font: 15px/1.55 var(--sans); letter-spacing: 0; background-image: none; -
 .shell { max-width: 1120px; }
 a { text-decoration-color: var(--hair-2); }
 
-/* header: sticky and full-bleed, as on the site */
-.top { position: sticky; top: 0; z-index: 9; min-height: 64px; padding: 0 max(16px, calc(50vw - 560px)); margin: 0 calc(50% - 50vw);
-  background: rgba(0, 0, 0, .7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-bottom: 1px solid rgba(255, 255, 255, .1); }
-.gk-brand { display: block; flex: none; }
+/* header: gaskiller.xyz's own (sticky, full-bleed, Tailwind's centred container) */
+.top { display: block; position: sticky; top: 0; z-index: 9; padding: 0; margin: 0 calc(50% - 50vw);
+  background: rgba(0, 0, 0, .7); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.gk-hc { display: flex; align-items: center; justify-content: space-between; height: 64px; margin: 0 auto; padding: 0 16px; width: 100%; }
+@media (min-width: 768px) { .gk-hc { padding: 0 32px; } }
+@media (min-width: 1400px) { .gk-hc { max-width: 1400px; } } /* the site's container: full width, capped at 1400px */
+.gk-brand { display: flex; align-items: center; flex: none; }
 .gk-brand img { display: block; height: 40px; width: auto; transition: opacity .15s; }
 .gk-brand:hover img { opacity: .8; }
-.gk-nav { display: flex; gap: 28px; margin-left: auto; }
-.gk-nav a { color: var(--mute); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.gk-right { display: flex; align-items: center; gap: 28px; }
+.gk-nav { display: flex; align-items: center; gap: 28px; }
+.gk-nav a { color: #a1a1aa; text-decoration: none; font: 14px/20px var(--sans); white-space: nowrap; transition: color .15s; }
 .gk-nav a:hover { color: #fff; }
-#wallet { min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: #fff; color: #000; font: 600 14px var(--sans); }
-#wallet:hover { background: #e4e4e7; }
-#wallet .dot { background: #a1a1aa; } #wallet .dot.on { background: #059669; } #wallet .dot.live { background: #f59e0b; }
-@media (max-width: 760px) { .gk-nav { display: none; } .gk-brand img { height: 34px; } }
+.gk-nav .gk-ico svg { display: block; width: 20px; height: 20px; }
+.gk-menu { display: none; position: relative; }
+.gk-menu summary { list-style: none; cursor: pointer; padding: 6px; border-radius: 999px; color: #a1a1aa; }
+.gk-menu summary::-webkit-details-marker { display: none; }
+.gk-menu summary svg { display: block; width: 20px; height: 20px; }
+.gk-menu[open] summary, .gk-menu summary:hover { color: #fff; }
+.gk-menu-list { position: absolute; right: 0; top: calc(100% + 12px); min-width: 176px; padding: 4px; background: #09090b; border: 1px solid rgba(255, 255, 255, .1); border-radius: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.gk-menu-list a { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 4px; color: #e4e4e7; text-decoration: none; font: 14px var(--sans); }
+.gk-menu-list a:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.gk-menu-list svg { width: 16px; height: 16px; color: #a1a1aa; flex: none; }
+.gk-signin { white-space: nowrap; font: 500 14px/20px var(--sans); color: #000; background: #fff; padding: 6px 16px; border-radius: 999px; text-decoration: none; transition: background .15s; }
+.gk-signin:hover { background: #e4e4e7; }
+.gk-avatar { display: block; width: 32px; height: 32px; overflow: hidden; border-radius: 999px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .2); transition: box-shadow .15s; }
+.gk-avatar:hover { box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }
+.gk-avatar svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 767px) { .gk-nav { display: none; } .gk-menu { display: block; } .gk-right { gap: 12px; } }
+
+/* the wallet button, now in the app card */
+.gk-wallet-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+.gk-wallet-l { font: 12px var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+#wallet { min-height: 36px; padding: 0 14px; border: 1px solid var(--hair-2); border-radius: 999px; background: var(--field); color: var(--ink); font: 500 14px var(--sans); }
+#wallet:hover { border-color: var(--accent); }
 
 /* hero */
 .hero, .keyed .hero { display: block; padding: 40px 0 28px; max-width: 780px; }
@@ -367,9 +389,14 @@ footer { color: var(--dim); border-top-color: var(--hair); }
 
 <div class="shell">
   <header class="top">
-    <a class="gk-brand" href="https://gaskiller.xyz/" aria-label="Gas Killer home"><img src="https://gaskiller.xyz/brand/gk-wordmark-transparent.png" alt="Gas Killer" width="200" height="200"></a>
-    <nav class="gk-nav" aria-label="Gas Killer"><a href="https://gaskiller.xyz/life">Game of Life</a><a href="https://gaskiller.xyz/analyzer">Gas Analyzer</a><a href="https://gaskiller.xyz/docs">Docs</a><a href="https://paragraph.com/@gaskiller" target="_blank" rel="noopener">Blog</a><a id="gk-acct" href="https://gaskiller.xyz/login?next=/anon">Sign in</a></nav>
-    <button class="chip" id="wallet" type="button" aria-haspopup="dialog"><span class="dot" id="wallet-dot"></span><span id="wallet-label">Sign in</span></button>
+    <div class="gk-hc">
+      <a class="gk-brand" href="https://gaskiller.xyz/" aria-label="Gas Killer home"><img src="https://gaskiller.xyz/brand/gk-wordmark-transparent.png" alt="Gas Killer" width="200" height="200"></a>
+      <div class="gk-right">
+        <nav class="gk-nav" aria-label="Resources"><a href="https://gaskiller.xyz/analyzer">Gas Analyzer</a><a href="https://gaskiller.xyz/docs">Docs</a><a href="https://paragraph.com/@gaskiller" target="_blank" rel="noopener">Blog</a><a class="gk-ico" href="https://github.com/gas-killer" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.3-3.3-.1-.3-.6-1.6.1-3.3 0 0 1-.3 3.3 1.3a11.5 11.5 0 0 1 6 0c2.3-1.6 3.3-1.3 3.3-1.3.7 1.7.2 3 .1 3.3.8.9 1.3 2 1.3 3.3 0 4.7-2.8 5.7-5.5 6 .4.3.8 1 .8 2.1v3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg></a><a class="gk-ico" href="https://x.com/gaskiller_" target="_blank" rel="noopener" aria-label="X / Twitter" title="X / Twitter"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a class="gk-ico" href="https://t.me/gaskillerfriends" target="_blank" rel="noopener" aria-label="Telegram" title="Telegram"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24zm5.56 8.24-1.86 8.77c-.14.62-.51.77-1.03.48l-2.85-2.1-1.37 1.32c-.15.15-.28.28-.57.28l.2-2.9 5.28-4.77c.23-.2-.05-.32-.36-.11l-6.52 4.1-2.81-.88c-.61-.19-.62-.61.13-.9l10.99-4.24c.51-.19.96.12.79.95z"/></svg></a></nav>
+        <details class="gk-menu"><summary aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="M4 6h16"/><path d="M4 18h16"/></svg></summary><div class="gk-menu-list"><a href="https://gaskiller.xyz/analyzer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>Gas Analyzer</a><a href="https://gaskiller.xyz/docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Docs</a><a href="https://paragraph.com/@gaskiller" target="_blank" rel="noopener"><svg viewBox="-6 -6 93 94" fill="none" stroke="currentColor" stroke-width="10.66" aria-hidden="true"><path d="M6 0V76.13H81" stroke-miterlimit="10"/><path d="M34.41 5.3L6 76.13l70.07-29.17" stroke-linejoin="round"/><path d="M6 76.13 59.03 21.58" stroke-miterlimit="10"/></svg>Blog</a><a href="https://github.com/gas-killer" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.3-3.3-.1-.3-.6-1.6.1-3.3 0 0 1-.3 3.3 1.3a11.5 11.5 0 0 1 6 0c2.3-1.6 3.3-1.3 3.3-1.3.7 1.7.2 3 .1 3.3.8.9 1.3 2 1.3 3.3 0 4.7-2.8 5.7-5.5 6 .4.3.8 1 .8 2.1v3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg>GitHub</a><a href="https://x.com/gaskiller_" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>X / Twitter</a><a href="https://t.me/gaskillerfriends" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24zm5.56 8.24-1.86 8.77c-.14.62-.51.77-1.03.48l-2.85-2.1-1.37 1.32c-.15.15-.28.28-.57.28l.2-2.9 5.28-4.77c.23-.2-.05-.32-.36-.11l-6.52 4.1-2.81-.88c-.61-.19-.62-.61.13-.9l10.99-4.24c.51-.19.96.12.79.95z"/></svg>Telegram</a></div></details>
+        <a id="gk-acct" class="gk-signin" href="https://gaskiller.xyz/login?next=/anon">Sign In</a>
+      </div>
+    </div>
   </header>
 
   <section class="hero">
@@ -381,12 +408,14 @@ footer { color: var(--dim); border-top-color: var(--hair); }
       <button type="button" class="about-btn" data-gk-open="gk-about-private">How does it stay private?</button>
       <button type="button" class="about-btn" data-gk-open="gk-about-gk">What is Gas Killer?</button>
       <a class="about-btn" href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Get Sepolia ETH ↗</a>
+      <a class="about-btn" href="https://paragraph.com/@gaskiller/halving-railgun-gas-costs-how-gas-killer-scales-privacy-on-ethereum" target="_blank" rel="noopener">RAILGUN case study ↗</a>
       <a class="about-btn" href="https://anon.wei.limo" target="_blank" rel="noopener">Inspired by anon.wei ↗</a>
     </div>
   </section>
 
   <main>
     <section class="card app" aria-label="Private ETH">
+      <div class="gk-wallet-row"><span class="gk-wallet-l">Your private wallet</span><button class="chip" id="wallet" type="button" aria-haspopup="dialog"><span class="dot" id="wallet-dot"></span><span id="wallet-label">Sign in</span></button></div>
       <div class="req" id="req" hidden><div id="req-body"></div><div class="status" role="status" aria-live="polite" id="req-status" tabindex="-1"></div></div>
       <div class="seg" role="tablist" aria-label="Chain" id="chains"></div>
       <div class="bal" id="bal"></div>
@@ -491,6 +520,8 @@ footer { color: var(--dim); border-top-color: var(--hair); }
       <li><strong>Never a bottleneck.</strong> If the network is unavailable, the same transaction still runs on chain as normal.</li>
       <li><strong>Past the gas limit.</strong> Computation that doesn't fit in a transaction or a block can still settle on chain.</li>
     </ul>
+    <h3>Other privacy apps</h3>
+    <p>Proof checks are what make private payments expensive, and that's the part Gas Killer takes off chain. Against 400 historical RAILGUN transactions, Gas Killer saved <strong>40.9% on shields</strong> and <strong>53.9% on transacts</strong>. <a href="https://paragraph.com/@gaskiller/halving-railgun-gas-costs-how-gas-killer-scales-privacy-on-ethereum" target="_blank" rel="noopener">Read the case study ↗</a></p>
     <div class="dialog-actions">
       <span class="dialog-links"><a href="https://gaskiller.xyz/docs">Read the docs →</a><a href="https://gaskiller.xyz/life">Game of Life demo →</a></span>
       <button class="btn ghost sm" type="button" data-gk-close>Close</button>
@@ -1017,13 +1048,13 @@ function gkReceipt(c, h) {
 function gkRowGas(r) {
   const rc = GK_RC[r.tx];
   if (!rc) return '';
-  if (!rc.gk) return html`<div class="f gk-g"><b class="num">${gkN(rc.used)}</b> gas, sent straight to the pool</div>`;
+  if (!rc.gk) return html`<div class="f gk-g"><b class="num">${gkN(rc.used)}</b> gas, without Gas Killer</div>`;
   // The comparison needs the relay's estimate from the moment it settled, which this browser keeps for its own payments.
   const direct = GK_GAS[lc(r.tx)]?.direct;
   if (!direct) return html`<div class="f gk-g">Settled through Gas Killer for <b class="num">${gkN(rc.used)}</b> gas</div>`;
-  return html`<div class="f gk-g">Gas Killer <b class="num">${gkN(rc.used)}</b> gas · straight to the pool ${gkN(direct)} · <span class="ok">${gkLess(rc.used, direct)}% less</span></div>`;
+  return html`<div class="f gk-g">Gas Killer <b class="num">${gkN(rc.used)}</b> gas · without it ${gkN(direct)} · <span class="ok">${gkLess(rc.used, direct)}% less</span></div>`;
 }
-const gkDoneLine = (used, direct) => html`Gas Killer settled it for <b class="num">${gkN(used)}</b> gas. Sent straight to the pool it would take ${gkN(direct)}: <span class="ok">${gkLess(used, direct)}% less</span>.`;
+const gkDoneLine = (used, direct) => html`Gas Killer settled it for <b class="num">${gkN(used)}</b> gas. Without Gas Killer it would take ${gkN(direct)}: <span class="ok">${gkLess(used, direct)}% less</span>.`;
 // A shield's settlement is sent by the user's wallet, so the gas it used is read from its receipt once it lands.
 function gkDoneGas(c, h) {
   const g = GK_GAS[lc(h)];
@@ -1050,8 +1081,8 @@ function gkPaintGas() {
   };
   const tx = (h, g) => html`<a href="https://sepolia.etherscan.io/tx/${h}" target="_blank" rel="noopener">${gkN(g)}</a>`;
   $('#gk-gas-at').textContent = gwei == null ? '' : `mainnet ${gwei < 1 ? gwei.toFixed(2) : gwei.toFixed(1)} gwei${usd ? ` · ETH $${gkN(Math.round(usd))}` : ''}`;
-  mount(el, html`<p class="lede">The same transactions, measured on Sepolia on 20 Oct 2026: sent straight to Tacit's pool, as on anon.wei, and settled through Gas Killer here.${gwei == null ? '' : ' Costs are at Ethereum mainnet’s gas price right now.'} Your own payments show their numbers in Activity.</p>
-    <table class="gk-t"><thead><tr><th>Transaction</th><th>Straight to the pool</th><th>Through Gas Killer</th></tr></thead><tbody>
+  mount(el, html`<p class="lede">The same transactions, measured on Sepolia on 20 Oct 2026, without Gas Killer and through it. For another privacy app, Gas Killer cut <a href="https://paragraph.com/@gaskiller/halving-railgun-gas-costs-how-gas-killer-scales-privacy-on-ethereum" target="_blank" rel="noopener">RAILGUN</a>'s gas by 40.9% on shields and 53.9% on transacts across 400 real transactions.${gwei == null ? '' : ' Costs are at Ethereum mainnet’s gas price right now.'} Your own payments show their numbers in Activity.</p>
+    <table class="gk-t"><thead><tr><th>Transaction</th><th>Without Gas Killer</th><th>Through Gas Killer</th></tr></thead><tbody>
     ${GK_REF.map((x) => html`<tr><td>${x.label}<small>${x.note}</small></td><td>${tx(x.dtx, x.direct)} gas<small>${price(x.direct)}</small></td>${x.gk
       ? html`<td>${tx(x.gtx, x.gk)} gas<small>${price(x.gk)}${gwei == null ? '' : ' · '}<span class="ok">${gkLess(x.gk, x.direct)}% less</span></small></td>`
       : html`<td class="mute">same<small>${x.why}</small></td>`}</tr>`)}
@@ -1085,12 +1116,24 @@ function gkAccountNeeded(unverified) {
   gkAccountShow(unverified);
   return Object.assign(new Error(unverified ? 'Confirm your email to use the demo.' : 'Sign in to your Gas Killer account to use the demo.'), { gkAccount: true });
 }
+// The site's avatar for an account (components/account/user-avatar.tsx): a mirrored 5×5 glyph seeded by the user id.
+function gkAvatar(link, seed) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  const next = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+  const hue = Math.floor(next() * 360), cells = [];
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) if (next() < 0.5) { cells.push([x, y]); if (x !== 4 - x) cells.push([4 - x, y]); }
+  link.className = 'gk-avatar'; link.href = 'https://gaskiller.xyz/dashboard'; link.title = 'Dashboard'; link.setAttribute('aria-label', 'Dashboard');
+  link.innerHTML = '<svg viewBox="-1 -1 7 7" aria-hidden="true"><rect x="-1" y="-1" width="7" height="7" fill="hsl(' + hue + ' 45% 14%)"/>' +
+    cells.map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="hsl(' + hue + ' 80% 65%)"/>').join('') + '</svg>';
+}
+document.addEventListener('click', (e) => { const m = document.querySelector('.gk-menu[open]'); if (m && !m.contains(e.target)) m.open = false; });
 fetch(GK_API + '/session').then((r) => r.json().catch(() => ({}))).then((s) => {
   const line = document.getElementById('gk-account'), link = document.getElementById('gk-acct');
-  if (s.signedIn && s.verified) { link.textContent = 'Dashboard'; link.href = 'https://gaskiller.xyz/dashboard'; return; }
+  if (s.signedIn) gkAvatar(link, s.id);
+  if (s.signedIn && s.verified) return;
   line.hidden = false;
   if (s.signedIn) {
-    link.textContent = 'Dashboard'; link.href = 'https://gaskiller.xyz/dashboard';
     line.innerHTML = 'Confirm your email to use the demo: click the link we emailed you, or resend it from your <a href="https://gaskiller.xyz/dashboard">dashboard</a>.';
   } else {
     line.innerHTML = 'Using the demo needs a free Gas Killer account, as the Game of Life does. <a href="https://gaskiller.xyz/login?next=/anon">Sign in</a> or <a href="https://gaskiller.xyz/signup?next=/anon">sign up</a>.';
@@ -2179,7 +2222,7 @@ function makePoolWallet({ chain, keys, prove, store = null, signer = null, feed 
     } catch (e) { if (e.gkAccount) throw e; return null; }
     if (r.status === 409 && r.body.stale) return 'stale';
     const p = r.body.payload;
-    if (r.status !== 200 || !p) { toast(`${r.body.error || 'Gas Killer could not sign this shield'}. Sending it straight to the pool instead.`, true); return null; }
+    if (r.status !== 200 || !p) { toast(`${r.body.error || 'Gas Killer could not sign this shield'}. Sending it without Gas Killer instead.`, true); return null; }
     if (lc(p.to) !== lc(chain.pool) || BigInt(p.value) !== BigInt(tx.extAmount) || !lc(p.data).startsWith('0x82b35a01')) return null; // verifyAndUpdate
     return { to: p.to, data: p.data, direct: r.body.gas?.direct ?? null };
   }
@@ -3272,7 +3315,7 @@ function formShield(f) {
       <div class="amt text"><input id="f-sto" placeholder="${S.key ? 'Yourself · or tacit1…, bp1… or name.wei' : 'tacit1…, bp1… or name.wei'}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Shield to"></div>
       <div class="rcpt" id="f-rcpt" hidden></div>
       <button class="btn" type="button" id="f-go" disabled>${S.account ? 'Shield' : 'Connect a wallet'}</button>
-      <p class="note">${pal('face')}Proved here and signed by Gas Killer, then sent from your wallet on ${c.full}: no fee, you pay less gas than sending it straight to the pool. Need Sepolia ETH? <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Get some free ↗</a>. The deposit shows on chain, from your wallet; whose balance it lands in does not.${S.key ? '' : html` To shield into your own balance, <button class="link" type="button" id="f-open">sign in</button>.`}</p>`);
+      <p class="note">${pal('face')}Proved here and signed by Gas Killer, then sent from your wallet on ${c.full}: no fee, you pay less gas than without Gas Killer. Need Sepolia ETH? <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Get some free ↗</a>. The deposit shows on chain, from your wallet; whose balance it lands in does not.${S.key ? '' : html` To shield into your own balance, <button class="link" type="button" id="f-open">sign in</button>.`}</p>`);
     let wb = null;
     const amt = $('#f-samt'), to = $('#f-sto'), go = $('#f-go'), rc = $('#f-rcpt'), label = go.textContent;
     $('#f-conn')?.addEventListener('click', () => connectHere());
