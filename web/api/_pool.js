@@ -5,7 +5,7 @@ import { HttpError, env } from './_lib.js';
 
 export const POOL_ABI = parseAbi([
   'function transact(uint256[2] pA, uint256[2][2] pB, uint256[2] pC, uint256[11] publicInputs, address recipient, int256 extAmount, address relayer, uint256 fee, bytes memo0, bytes memo1) payable',
-  'function verifyAndUpdate(bytes32 msgHash, uint32 referenceBlockNumber, bytes storageUpdates, uint256 transitionIndex, bytes4 targetFunction, uint256 s, address Raddr, address[] nonSigners) payable',
+  'function verifyAndUpdate(uint32 referenceBlockNumber, bytes storageUpdates, uint256 transitionIndex, bytes4 targetFunction, uint256 s, address Raddr, address[] nonSigners) payable',
   'error StaleRoot()', 'error WrongInsertionIndex()', 'error UnknownMembershipRoot()', 'error AlreadyNullified()', 'error BadProof()',
   'error WrongAsset()', 'error ValueOutOfRange()', 'error ZeroAddress()', 'error EthValueMismatch()', 'error PoolFull()', 'error Unbacked()',
   'error InvalidTransitionIndex()', 'error StaleBlockNumber()', 'error FutureBlockNumber()', 'error InvalidQuorumSignature()', 'error InvalidSignature()',

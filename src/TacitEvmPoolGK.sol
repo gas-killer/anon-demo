@@ -3,6 +3,7 @@ pragma solidity 0.8.36;
 
 import {SafeTransferLib} from "solady/utils/SafeTransferLib.sol";
 import {GasKillerNestedSDK} from "gas-killer-sdk/GasKillerNestedSDK.sol";
+import {StateUpdateType} from "gas-killer-sdk/StateChangeHandlerLib.sol";
 import {ITransactVerifier} from "./upstream/TacitEvmPool.sol";
 
 /// @title TacitEvmPoolGK
@@ -28,9 +29,16 @@ import {ITransactVerifier} from "./upstream/TacitEvmPool.sol";
 ///         - native ETH only. On the Gas Killer path `msg.sender` is whatever address the task names, so an ERC-20
 ///           deposit's transferFrom(msg.sender) could be signed against someone else's allowance;
 ///         - `owed` tracks the ETH the pool owes its notes, and a deposit ends with an external self-call to
-///           `checkBacked()`. The quorum signs what a transact did with the simulated msg.value, but
-///           `verifyAndUpdate` can be sent with any value. The self-call is recorded as a CALL in the signed diff, so it
-///           runs again at settlement and reverts unless the settler actually sent the deposit's ETH.
+///           `checkBacked()`. The signed digest already binds the msg.value a deposit settles with; the self-call is
+///           recorded as a CALL in the signed diff, so it also runs again at settlement and reverts unless the pool
+///           holds what it owes;
+///         - a call policy (`_allowSelfCall`, `_authorizeCall`): a signed program may only pay out ETH (plain
+///           transfers, or the forced-transfer fallback for a recipient that rejects ETH) and call `checkBacked()`.
+///           It can't call other contracts as the pool, deploy code or settle a nested frame.
+///
+///         The quorum is still the pool's trust root: a program writes the root, the nullifiers and `owed` directly,
+///         which no policy can check without re-running the proof. The policy only keeps a forged program from
+///         reaching further than that.
 contract TacitEvmPoolGK is GasKillerNestedSDK {
     ITransactVerifier public immutable VERIFIER;
     /// @notice The pooled asset: always address(0), native ETH. Kept for interface parity with the upstream pool.
@@ -82,6 +90,8 @@ contract TacitEvmPoolGK is GasKillerNestedSDK {
     error EthValueMismatch();
     /// GK: a deposit's ETH did not arrive (a signed deposit settled without its value).
     error Unbacked();
+    /// GK: op `index` of a signed program is outside the pool's call policy.
+    error CallNotAllowed(uint256 index);
 
     /// @param verifier_ the ceremony's Groth16 verifier for transact.circom.
     /// @param avs_ the Gas Killer AVS (service manager) this pool is scoped to.
@@ -241,6 +251,30 @@ contract TacitEvmPoolGK is GasKillerNestedSDK {
     /// @dev Deliberately not `view`: transact() must reach it with CALL so Gas Killer records it in the diff.
     function checkBacked() external {
         if (address(this).balance < owed) revert Unbacked();
+    }
+
+    // ──────────────────── GK: call policy ────────────────────
+
+    /// GK: a signed program's one self-call is the deposit's `checkBacked()`. It takes no arguments and only reads.
+    function _allowSelfCall(bytes4 selector) internal pure override returns (bool) {
+        return selector == this.checkBacked.selector;
+    }
+
+    /// GK: what transact() itself does, and nothing else. `_settle` pays the recipient and the relayer with solady's
+    /// `forceSafeTransferETH`: a plain call with no data, or, if the recipient rejects it, a CREATE of
+    /// `PUSH20 <recipient> SELFDESTRUCT` (22 bytes) carrying the amount. A deposit then calls `checkBacked()` on the
+    /// pool itself, with no value; `_allowSelfCall` admits that selector, and this hook still sees the call.
+    function _authorizeCall(uint256 index, StateUpdateType kind, address target, uint256 value, bytes memory data)
+        internal
+        view
+        override
+    {
+        if (kind == StateUpdateType.CALL && data.length == 0) return;
+        if (kind == StateUpdateType.CALL && target == address(this) && value == 0 && data.length == 4) {
+            if (bytes4(data) == this.checkBacked.selector) return;
+        }
+        if (kind == StateUpdateType.CREATE && data.length == 22 && data[0] == 0x73 && data[21] == 0xff) return;
+        revert CallNotAllowed(index);
     }
 
     function _publicAmount(int256 extAmount, uint256 fee) internal pure returns (uint256) {

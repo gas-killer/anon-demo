@@ -25,7 +25,7 @@ for (let i = 0; i < 120; i++) {
     console.log('status', t.status, t.error ?? '');
     if (t.payload) {
       const sel = t.payload.data.slice(0, 10);
-      const names = { [toFunctionSelector('verifyAndUpdate(bytes32,uint32,bytes,uint256,bytes4,uint256,address,address[])')]: 'verifyAndUpdate (flat)' };
+      const names = { [toFunctionSelector('verifyAndUpdate(uint32,bytes,uint256,bytes4,uint256,address,address[])')]: 'verifyAndUpdate (flat)' };
       console.log('payload to', t.payload.to, 'value', t.payload.value, 'selector', sel, names[sel] ?? '(not flat verifyAndUpdate: nested tree?)', 'est gas', t.payload.estimated_gas);
       const wallet = createWalletClient({ account: me, chain: sepolia, transport: http('https://ethereum-sepolia-rpc.publicnode.com') });
       const settle = await wallet.sendTransaction({ to: t.payload.to, data: t.payload.data, value: BigInt(t.payload.value), gas: BigInt(Math.ceil(Number(t.payload.estimated_gas) * 1.3)) });

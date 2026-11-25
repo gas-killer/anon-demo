@@ -166,12 +166,14 @@ contract TacitEvmPoolGKTest is Test {
                 if (!isCall && !isCreate) continue;
                 bool self = a.account == address(pool);
                 if ((pass == 0) == self) continue;
+                // v0.2.0 encodings: a CALL pins nothing here (zero result hash) and forwards all gas; a CREATE
+                // leaves its address unchecked.
                 if (isCreate) {
                     types[n] = StateUpdateType.CREATE;
-                    args[n++] = abi.encode(a.value, a.data);
+                    args[n++] = abi.encode(a.value, a.data, address(0));
                 } else {
                     types[n] = StateUpdateType.CALL;
-                    args[n++] = abi.encode(a.account, a.value, a.data);
+                    args[n++] = abi.encode(a.account, a.value, a.data, bytes32(0), type(uint256).max);
                 }
             }
         }
@@ -182,19 +184,26 @@ contract TacitEvmPoolGKTest is Test {
         d.updates = abi.encode(types, args);
     }
 
-    /// The digest the quorum signs: since solidity-sdk#106 it binds the msg.value a transition is settled with.
+    /// The digest the quorum signs. It binds the chain, the pool and the msg.value a transition is settled with.
     function _hash(Diff memory d, uint256 value) internal view returns (bytes32) {
         bytes4 sel = TacitEvmPoolGK.transact.selector;
         return value == 0 ? pool.getMessageHash(d.transitionIndex, sel, d.updates) : pool.getMessageHashWithValue(d.transitionIndex, sel, d.updates, value);
     }
 
+    /// Stage `d` as signed for `value`, as the operators would, and settle it with `value`.
     function _settle(Diff memory d, uint256 value) internal returns (uint256 gasUsed) {
-        bytes4 sel = TacitEvmPoolGK.transact.selector;
-        bytes32 h = _hash(d, value);
+        registry.expect(_hash(d, value));
         vm.prank(settler);
         uint256 g = gasleft();
-        pool.verifyAndUpdate{value: value}(h, uint32(block.number - 1), d.updates, d.transitionIndex, sel, 0, address(0), new address[](0));
+        _verify(d.updates, d.transitionIndex, value);
         gasUsed = g - gasleft();
+    }
+
+    /// solidity-sdk v0.2.0's seven-argument verifyAndUpdate: the pool rebuilds the digest itself.
+    function _verify(bytes memory updates, uint256 transitionIndex, uint256 value) internal {
+        pool.verifyAndUpdate{value: value}(
+            uint32(block.number - 1), updates, transitionIndex, TacitEvmPoolGK.transact.selector, 0, address(0), new address[](0)
+        );
     }
 
     // ── tests ──
@@ -292,32 +301,32 @@ contract TacitEvmPoolGKTest is Test {
     }
 
     /// A deposit's diff credits ETH, so it must not settle without that ETH. Two locks: the signed digest binds the
-    /// msg.value it was analyzed with (solidity-sdk#106), and the diff ends with checkBacked(), which reverts if the
-    /// pool would owe more than it holds.
+    /// msg.value it was analyzed with, and the diff ends with checkBacked(), which reverts if the pool would owe more
+    /// than it holds.
     function test_gk_deposit_without_its_eth_reverts() public {
         _deposit(1 ether);
         Tx memory d = _tx([bytes32(0), bytes32(0)], true, address(0), 5 ether, address(0), 0);
         Diff memory s = _sign(_calldata(d), alice, 5 ether);
 
-        bytes4 sel = TacitEvmPoolGK.transact.selector;
-        bytes32 h = _hash(s, 5 ether);
+        registry.expect(_hash(s, 5 ether));
+        // Sent with no ETH, the pool rebuilds the zero-value digest, which nobody signed.
         vm.prank(settler);
-        vm.expectRevert(GasKillerSDK.InvalidSignature.selector);
-        pool.verifyAndUpdate{value: 0}(h, uint32(block.number - 1), s.updates, s.transitionIndex, sel, 0, address(0), new address[](0));
+        vm.expectRevert(GasKillerSDK.InvalidQuorumSignature.selector);
+        _verify(s.updates, s.transitionIndex, 0);
 
         // Short by one wei, or over by one: the signature covers exactly 5 ether.
         vm.prank(settler);
-        vm.expectRevert(GasKillerSDK.InvalidSignature.selector);
-        pool.verifyAndUpdate{value: 5 ether - 1}(h, uint32(block.number - 1), s.updates, s.transitionIndex, sel, 0, address(0), new address[](0));
+        vm.expectRevert(GasKillerSDK.InvalidQuorumSignature.selector);
+        _verify(s.updates, s.transitionIndex, 5 ether - 1);
         vm.prank(settler);
-        vm.expectRevert(GasKillerSDK.InvalidSignature.selector);
-        pool.verifyAndUpdate{value: 5 ether + 1}(h, uint32(block.number - 1), s.updates, s.transitionIndex, sel, 0, address(0), new address[](0));
+        vm.expectRevert(GasKillerSDK.InvalidQuorumSignature.selector);
+        _verify(s.updates, s.transitionIndex, 5 ether + 1);
 
-        // A zero-value digest for the same diff (as an older service signed) is refused too: still backed.
-        bytes32 h0 = _hash(s, 0);
+        // Even if the quorum signed the same diff as a zero-value transition, checkBacked() refuses it.
+        registry.expect(_hash(s, 0));
         vm.prank(settler);
         vm.expectRevert(); // RevertingContext wrapping Unbacked()
-        pool.verifyAndUpdate{value: 0}(h0, uint32(block.number - 1), s.updates, s.transitionIndex, sel, 0, address(0), new address[](0));
+        _verify(s.updates, s.transitionIndex, 0);
 
         assertEq(pool.owed(), 1 ether);
         assertEq(pool.root(), bytes32(_rootOf(1)));
@@ -341,10 +350,9 @@ contract TacitEvmPoolGKTest is Test {
 
         _deposit(1 ether); // lands first, directly
 
-        bytes4 sel = TacitEvmPoolGK.transact.selector;
-        bytes32 h = pool.getMessageHash(d.transitionIndex, sel, d.updates);
+        registry.expect(_hash(d, 0));
         vm.expectRevert(GasKillerSDK.InvalidTransitionIndex.selector);
-        pool.verifyAndUpdate(h, uint32(block.number - 1), d.updates, d.transitionIndex, sel, 0, address(0), new address[](0));
+        _verify(d.updates, d.transitionIndex, 0);
     }
 
     function test_gk_diff_cannot_be_settled_twice() public {
@@ -352,10 +360,8 @@ contract TacitEvmPoolGKTest is Test {
         Tx memory w = _tx([bytes32(uint256(61)), bytes32(0)], true, bob, -0.2 ether, address(0), 0);
         Diff memory d = _sign(_calldata(w), makeAddr("simulated caller"), 0);
         _settle(d, 0);
-        bytes4 sel = TacitEvmPoolGK.transact.selector;
-        bytes32 h = pool.getMessageHash(d.transitionIndex, sel, d.updates);
         vm.expectRevert(GasKillerSDK.InvalidTransitionIndex.selector);
-        pool.verifyAndUpdate(h, uint32(block.number - 1), d.updates, d.transitionIndex, sel, 0, address(0), new address[](0));
+        _verify(d.updates, d.transitionIndex, 0);
         assertEq(bob.balance, 0.2 ether);
     }
 
@@ -363,24 +369,22 @@ contract TacitEvmPoolGKTest is Test {
         _deposit(1 ether);
         Tx memory w = _tx([bytes32(uint256(71)), bytes32(0)], true, bob, -0.2 ether, address(0), 0);
         Diff memory d = _sign(_calldata(w), makeAddr("simulated caller"), 0);
+        registry.expect(_hash(d, 0));
         registry.setSignedWeight(registry.thresholdWeight() - 1);
-        bytes4 sel = TacitEvmPoolGK.transact.selector;
-        bytes32 h = pool.getMessageHash(d.transitionIndex, sel, d.updates);
         vm.expectRevert(GasKillerSDK.InvalidQuorumSignature.selector);
-        pool.verifyAndUpdate(h, uint32(block.number - 1), d.updates, d.transitionIndex, sel, 0, address(0), new address[](0));
+        _verify(d.updates, d.transitionIndex, 0);
     }
 
     function test_gk_tampered_diff_rejected() public {
         _deposit(1 ether);
         Tx memory w = _tx([bytes32(uint256(81)), bytes32(0)], true, bob, -0.2 ether, address(0), 0);
         Diff memory d = _sign(_calldata(w), makeAddr("simulated caller"), 0);
-        bytes4 sel = TacitEvmPoolGK.transact.selector;
-        bytes32 h = pool.getMessageHash(d.transitionIndex, sel, d.updates);
-        // Redirect the payout: the digest no longer matches what was signed.
+        registry.expect(_hash(d, 0));
+        // Change the payload: the pool rebuilds a digest nobody signed.
         bytes memory forged = abi.encodePacked(d.updates);
         forged[forged.length - 1] ^= 0x01;
-        vm.expectRevert(GasKillerSDK.InvalidSignature.selector);
-        pool.verifyAndUpdate(h, uint32(block.number - 1), forged, d.transitionIndex, sel, 0, address(0), new address[](0));
+        vm.expectRevert(GasKillerSDK.InvalidQuorumSignature.selector);
+        _verify(forged, d.transitionIndex, 0);
     }
 
     function test_checkBacked_is_public_and_holds() public {
@@ -400,6 +404,7 @@ contract TacitEvmPoolGKTest is Test {
 
     function test_supports_gk_interfaces() public view {
         assertTrue(pool.supportsInterface(0x01ffc9a7));
+        assertTrue(pool.supportsInterface(0x57a9b002), "IGasKillerSDK v0.2.0: the router only routes targets reporting it");
         assertTrue(pool.supportsInterface(0x0fd29ece), "IGasKillerValueBound: the service settles valued tasks only on this");
         assertEq(pool.schnorrRegistry(), address(registry));
     }

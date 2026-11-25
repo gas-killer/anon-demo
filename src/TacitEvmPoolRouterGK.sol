@@ -8,14 +8,15 @@ import {LibClone} from "solady/utils/LibClone.sol";
 import {ReentrancyGuardTransient} from "solady/utils/ReentrancyGuardTransient.sol";
 import {SafeTransferLib} from "solady/utils/SafeTransferLib.sol";
 import {GasKillerNestedSDK} from "gas-killer-sdk/GasKillerNestedSDK.sol";
+import {StateUpdateType} from "gas-killer-sdk/StateChangeHandlerLib.sol";
 import {IPermit2, IERC2612, IERC20Allowance} from "./upstream/ConfidentialRouter.sol";
 import {ITacitEvmPool, IPoseidonT5, IConfidentialPoolWrap} from "./upstream/TacitEvmPoolRouter.sol";
 
 /// @title TacitEvmPoolRouterGK
 /// @notice Periphery for one TacitEvmPool, and its bridge to and from the confidential pool (V1).
 ///
-///   1. DEPOSIT (depositWith*): a signature approval (EIP-2612 / Permit2) instead of a separate approve tx.
-///   2. ZAPS (zap*): swap ETH or any token into the pool's asset through zRouter and deposit it, in one tx.
+///   1–2. GK: upstream's signature-approval deposits (depositWith*) and zaps (zap*) are removed here; see the note
+///      where they stood.
 ///   3. DEPOSIT BOXES (depositBoxOf / completeDeposit / reclaimDeposit): a counterfactual address per deposit intent.
 ///      Anything can pay it (a V1 withdrawal or exit recipe, an exchange, a bridge); later anyone completes the
 ///      deposit with a proof against the pool's root at that moment, so a source that settles minutes later needs
@@ -61,6 +62,9 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
     /// @notice PoseidonT5 for receive-box leaves; address(0) disables receive boxes.
     IPoseidonT5 public immutable POSEIDON4;
     uint256 internal immutable ASSET_FIELD; // the pool's `asset` public input
+    /// GK: the CREATE2 init code hash and the runtime code hash of a box (a PUSH0 clone of `boxImpl`).
+    bytes32 internal immutable BOX_INIT_HASH;
+    bytes32 internal immutable BOX_CODEHASH;
 
     bytes32 internal constant DEPOSIT_TAG = keccak256("tacit-evm-pool-deposit-box-v1");
     bytes32 internal constant WRAP_TAG = keccak256("tacit-evm-pool-wrap-box-v1");
@@ -147,6 +151,8 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
     error NothingToReclaim();
     error Expired();
     error EscrowEmpty();
+    /// GK: op `index` of a signed program is outside the router's call policy.
+    error CallNotAllowed(uint256 index);
 
     event DepositBoxCompleted(address indexed box, address indexed completer);
     event CallExecuted(address indexed escrow, address indexed caller);
@@ -176,6 +182,8 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
         PERMIT2 = IPermit2(permit2_);
         V1 = IConfidentialPoolWrap(v1_);
         boxImpl = address(new TacitBoxGK());
+        BOX_INIT_HASH = LibClone.initCodeHash_PUSH0(boxImpl); // GK
+        BOX_CODEHASH = keccak256(abi.encodePacked(hex"5f5f365f5f37365f73", boxImpl, hex"5af43d5f5f3e6029573d5ffd5b3d5ff3")); // GK
         _setAvsAddress(avs_); // GK
         _setSchnorrRegistry(schnorrRegistry_); // GK
         // The pool pulls only from its caller, and this router calls it only with its own deposits.
@@ -185,63 +193,12 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
     /// ETH arrives from box releases and from token→ETH zap swaps.
     receive() external payable {}
 
-    // ──────────────────── 1. Deposits with a signature approval ────────────────────
+    // ──────────────────── 1–2. Deposits with a signature approval, and zaps ────────────────────
 
-    /// @notice Deposit `t.extAmount` of the pool's ERC-20 with an EIP-2612 permit (a failing permit is skipped, so an
-    ///         existing allowance still works).
-    function depositWithPermit(Tx calldata t, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external nonReentrant {
-        uint256 amount = _depositAmount(t);
-        if (ASSET == address(0)) revert BadTarget();
-        try IERC2612(ASSET).permit(msg.sender, address(this), amount, deadline, v, r, s) {} catch {}
-        SafeTransferLib.safeTransferFrom(ASSET, msg.sender, address(this), amount);
-        _deposit(t, amount);
-    }
-
-    /// @notice Deposit `t.extAmount` of the pool's ERC-20 through Permit2 (a failing permit is skipped, so an
-    ///         existing Permit2 allowance still works).
-    function depositWithPermit2(Tx calldata t, IPermit2.PermitSingle calldata permitSingle, bytes calldata signature)
-        external
-        nonReentrant
-    {
-        uint256 amount = _depositAmount(t);
-        if (ASSET == address(0)) revert BadTarget();
-        _pullPermit2(ASSET, amount, permitSingle, signature);
-        _deposit(t, amount);
-    }
-
-    // ──────────────────── 2. Zaps ────────────────────
-
-    /// @notice ETH → the pool's ERC-20 through zRouter (output to this router), then deposit exactly `t.extAmount`.
-    ///         Surplus output and unspent ETH go back to the caller.
-    function zapETHToDeposit(Tx calldata t, bytes calldata zrSwapData) external payable nonReentrant {
-        uint256 amount = _depositAmount(t);
-        if (ASSET == address(0)) revert BadTarget();
-        if (_zRouterReceive(ASSET, msg.value, zrSwapData) < amount) revert ShortSwapOutput();
-        _deposit(t, amount);
-        _refund(ASSET, msg.sender);
-        _refundETH(msg.sender);
-    }
-
-    /// @notice Any ERC-20 (via Permit2) → the pool's asset (ERC-20 or ETH) through zRouter, then deposit exactly
-    ///         `t.extAmount`. Unspent input and surplus output go back to the caller.
-    function zapTokenToDepositWithPermit2(
-        Tx calldata t,
-        uint256 amountIn,
-        IPermit2.PermitSingle calldata permitSingle,
-        bytes calldata signature,
-        bytes calldata zrSwapData
-    ) external nonReentrant {
-        uint256 amount = _depositAmount(t);
-        address tokenIn = permitSingle.details.token;
-        if (tokenIn == ASSET) revert BadTarget();
-        _pullPermit2(tokenIn, amountIn, permitSingle, signature);
-        _lazyApprove(tokenIn, ZROUTER, amountIn);
-        if (_zRouterReceive(ASSET, 0, zrSwapData) < amount) revert ShortSwapOutput();
-        _deposit(t, amount);
-        _refund(tokenIn, msg.sender);
-        if (ASSET == address(0)) _refundETH(msg.sender);
-        else _refund(ASSET, msg.sender);
-    }
+    // GK: upstream's depositWithPermit, depositWithPermit2, zapETHToDeposit and zapTokenToDepositWithPermit2 are
+    // removed, so the router fits the EIP-170 size limit with solidity-sdk v0.2.0's settlement checks. The first three
+    // deposit the pool's ERC-20 and revert on an ETH pool, the only kind this deployment supports; the token zap needs
+    // zRouter, which this deployment doesn't configure.
 
     // ──────────────────── 3. Deposit boxes ────────────────────
 
@@ -404,6 +361,35 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
         emit ReceiveFunded(box, npk, feeBps, amount);
     }
 
+    // ──────────────────── GK: call policy ────────────────────
+
+    /// GK: a signed program comes only from `sweepReceive`, the router's one tracked function, which deploys the
+    /// receive box, empties it into this router (`close`, or `release` as the fallback) and deposits into the pool as
+    /// a nested frame. So a program may deploy a box, call `close()` or `release(token, this router, amount)` on a box
+    /// with no ETH, and settle the pool's frame. It can't call anything else as the router.
+    function _authorizeCall(uint256 index, StateUpdateType kind, address target, uint256 value, bytes memory data)
+        internal
+        view
+        override
+    {
+        if (kind == StateUpdateType.NESTED) {
+            if (target == address(POOL)) return;
+        } else if (kind == StateUpdateType.CREATE2) {
+            if (value == 0 && keccak256(data) == BOX_INIT_HASH) return;
+        } else if (kind == StateUpdateType.CALL && value == 0 && target.codehash == BOX_CODEHASH && data.length >= 4) {
+            bytes4 selector = bytes4(data);
+            if (selector == TacitBoxGK.close.selector && data.length == 4) return;
+            if (selector == TacitBoxGK.release.selector && data.length == 100) {
+                uint256 to;
+                assembly {
+                    to := mload(add(data, 0x44)) // release's second argument, after the length word and selector
+                }
+                if (to == uint256(uint160(address(this)))) return;
+            }
+        }
+        revert CallNotAllowed(index);
+    }
+
     // ──────────────────── internals ────────────────────
 
     function _runCall(CallIntent calldata intent) internal {
@@ -510,37 +496,6 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
         _ensureBox(salt, box);
     }
 
-    function _pullPermit2(address token, uint256 amount, IPermit2.PermitSingle calldata permitSingle, bytes calldata signature)
-        internal
-    {
-        if (address(PERMIT2) == address(0)) revert BadTarget();
-        if (amount > type(uint160).max) revert AmountTooLarge();
-        if (
-            permitSingle.details.token != token || permitSingle.spender != address(this)
-                || permitSingle.details.amount < amount || permitSingle.sigDeadline < block.timestamp
-        ) revert BadPermit2();
-        try PERMIT2.permit(msg.sender, permitSingle, signature) {} catch {}
-        PERMIT2.transferFrom(msg.sender, address(this), uint160(amount), token);
-    }
-
-    /// Call zRouter with the caller's swap calldata and return what it delivered here in `token`
-    /// (address(0) = ETH, measured net of the `value` sent).
-    function _zRouterReceive(address token, uint256 value, bytes calldata zrSwapData) internal returns (uint256) {
-        if (ZROUTER == address(0)) revert BadTarget();
-        uint256 before = token == address(0) ? address(this).balance - value : SafeTransferLib.balanceOf(token, address(this));
-        (bool ok, bytes memory ret) = ZROUTER.call{value: value}(zrSwapData);
-        if (!ok) {
-            if (ret.length != 0) {
-                assembly ("memory-safe") {
-                    revert(add(ret, 0x20), mload(ret))
-                }
-            }
-            revert ZRouterCallFailed();
-        }
-        uint256 after_ = token == address(0) ? address(this).balance : SafeTransferLib.balanceOf(token, address(this));
-        return after_ - before;
-    }
-
     function _lazyApprove(address token, address spender, uint256 amount) internal {
         if (IERC20Allowance(token).allowance(address(this), spender) < amount) {
             SafeTransferLib.safeApproveWithRetry(token, spender, type(uint256).max);
@@ -551,16 +506,6 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
         if (amount == 0) return;
         if (token == address(0)) SafeTransferLib.forceSafeTransferETH(to, amount);
         else SafeTransferLib.safeTransfer(token, to, amount);
-    }
-
-    function _refund(address token, address to) internal {
-        uint256 bal = SafeTransferLib.balanceOf(token, address(this));
-        if (bal != 0) SafeTransferLib.safeTransfer(token, to, bal);
-    }
-
-    function _refundETH(address to) internal {
-        uint256 bal = address(this).balance;
-        if (bal != 0) SafeTransferLib.forceSafeTransferETH(to, bal);
     }
 
     function _int(uint256 x) internal pure returns (int256) {

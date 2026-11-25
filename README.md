@@ -26,24 +26,33 @@ The direct path is always open, so the pool never depends on Gas Killer being up
 
 ### Changes to the pool ([`src/TacitEvmPoolGK.sol`](src/TacitEvmPoolGK.sol), each marked `GK:`)
 
-1. **Inherits `GasKillerSDK`**, wired to the registry and AVS at construction. No owner, as upstream.
+1. **Inherits `GasKillerNestedSDK`** (solidity-sdk `v0.2.0`), wired to the registry and AVS at construction. No
+   owner, as upstream.
 2. **`transact()` is `trackState`.** A signed diff writes absolute values (the new root, the tree size). Every
    transact, direct or settled, moves the transition counter, so a diff signed before another transact landed reverts
    with `InvalidTransitionIndex` instead of overwriting it.
 3. **Native ETH only.** On the Gas Killer path `msg.sender` is whatever `from_address` the task names. Upstream's
    ERC-20 deposit does `transferFrom(msg.sender, …)`, which a task could sign against someone else's allowance.
 4. **Deposits settle only with their ETH.** A deposit's diff credits ETH, so two locks keep it from settling short.
-   The SDK (solidity-sdk `42fde57`, #106) binds the `msg.value` a task was analyzed with into the signed digest, so
-   `verifyAndUpdate` checks out only with exactly that ETH. And the pool tracks `owed` (deposits in, less withdrawals
+   The SDK binds the `msg.value` a task was analyzed with into the signed digest, so `verifyAndUpdate` checks out
+   only with exactly that ETH. And the pool tracks `owed` (deposits in, less withdrawals
    and fees out): a deposit ends with an external self-call to `checkBacked()`, which Gas Killer records in the diff,
    so it runs again at settlement and reverts if the pool would owe more than it holds
    (`test_gk_deposit_without_its_eth_reverts`).
 5. The upstream function body is split into helpers. The SDK's assembly isn't marked memory-safe, which stops the
    compiler moving variables off the stack. Checks and writes are the upstream ones, in the same order.
+6. **A call policy.** A signed program may only do what `transact()` does: pay out ETH (a plain transfer, or the
+   forced-transfer fallback for a recipient that rejects ETH) and call `checkBacked()` on the pool. It can't call other
+   contracts as the pool, deploy code or settle a nested frame (`test/CallPolicy.t.sol`). The quorum is still the
+   pool's trust root, since a program writes the root, the nullifiers and `owed` directly; the policy keeps a forged
+   program from reaching further than that.
 
 The ceremony verifier is deployed from Tacit's source and the deploy script asserts its runtime code hash equals the
 verifier Tacit runs on mainnet (`0x2d705e…a3ac`). The router is Tacit's (receive and deposit boxes, withdraw-and-call)
 with Gas Killer nested settlement for sweeps (`src/TacitEvmPoolRouterGK.sol`, see Take-in below), pointed at this pool.
+Its call policy lets a sweep's program do only what a sweep does: deploy the receive box, empty it into the router and
+settle the pool's deposit frame. Upstream's signature-approval deposits and zaps are removed: they deposit an ERC-20 or
+need zRouter, neither of which this ETH pool uses, and without them the router fits the contract size limit.
 
 ### Measured on Sepolia
 
