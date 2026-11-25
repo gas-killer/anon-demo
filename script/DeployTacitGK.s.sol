@@ -23,16 +23,14 @@ contract DeployTacitGK is Script {
     /// The testnet fleet's registry since 2026-10-20. It implements ISchnorrApprovalRegistry, which nested settlement needs.
     address constant SEPOLIA_SCHNORR_REGISTRY = 0xC3550328D09EDC4dfda4f171fB1CE39269A2E4f0;
     address constant SEPOLIA_GK_AVS = 0x0eF3c25243004C0F81Dc678c3411E619D61577ef;
-    /// poseidon-solidity's deterministic PoseidonT5 and Uniswap's Permit2: the same addresses on every chain.
+    /// poseidon-solidity's deterministic PoseidonT5: the same address on every chain.
     address constant POSEIDON_T5 = 0x555333f3f677Ca3930Bf7c56ffc75144c51D9767;
-    address constant PERMIT2 = 0x000000000022D473030F116dDEE9F6B43aC78BA3;
 
     function run() external {
         address registry = vm.envOr("GK_SCHNORR_REGISTRY", SEPOLIA_SCHNORR_REGISTRY);
         address avs = vm.envOr("GK_AVS", SEPOLIA_GK_AVS);
         require(registry.code.length != 0, "no Schnorr registry at GK_SCHNORR_REGISTRY");
         require(POSEIDON_T5.code.length != 0, "PoseidonT5 is not deployed on this chain");
-        address permit2 = PERMIT2.code.length != 0 ? PERMIT2 : address(0);
 
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
         uint256 startBlock = block.number;
@@ -40,7 +38,7 @@ contract DeployTacitGK is Script {
         address reuse = vm.envOr("VERIFIER", address(0));
         TransactVerifier verifier = reuse != address(0) ? TransactVerifier(reuse) : new TransactVerifier();
         TacitEvmPoolGK pool = new TacitEvmPoolGK(address(verifier), avs, registry);
-        TacitEvmPoolRouterGK router = new TacitEvmPoolRouterGK(address(pool), address(0), permit2, address(0), POSEIDON_T5, avs, registry);
+        TacitEvmPoolRouterGK router = new TacitEvmPoolRouterGK(address(pool), address(0), POSEIDON_T5, avs, registry);
         vm.stopBroadcast();
 
         require(address(verifier).codehash == CEREMONY_VERIFIER_CODEHASH, "verifier is not the ceremony's");

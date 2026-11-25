@@ -9,7 +9,7 @@ import {ReentrancyGuardTransient} from "solady/utils/ReentrancyGuardTransient.so
 import {SafeTransferLib} from "solady/utils/SafeTransferLib.sol";
 import {GasKillerNestedSDK} from "gas-killer-sdk/GasKillerNestedSDK.sol";
 import {StateUpdateType} from "gas-killer-sdk/StateChangeHandlerLib.sol";
-import {IPermit2, IERC2612, IERC20Allowance} from "./upstream/ConfidentialRouter.sol";
+import {IERC20Allowance} from "./upstream/ConfidentialRouter.sol";
 import {ITacitEvmPool, IPoseidonT5, IConfidentialPoolWrap} from "./upstream/TacitEvmPoolRouter.sol";
 
 /// @title TacitEvmPoolRouterGK
@@ -51,20 +51,19 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
     ITacitEvmPool public immutable POOL;
     /// @notice The pool's asset; address(0) is native ETH.
     address public immutable ASSET;
-    /// @notice The swap aggregator for zaps; address(0) disables them.
-    address public immutable ZROUTER;
-    /// @notice address(0) disables Permit2 flows.
-    IPermit2 public immutable PERMIT2;
     /// @notice The confidential pool wrap boxes deposit into; address(0) disables them.
     IConfidentialPoolWrap public immutable V1;
-    /// @notice The TacitBoxGK implementation every box and escrow clones.
+    /// @notice The TacitBoxGK implementation deposit boxes, wrap boxes and call escrows clone.
     address public immutable boxImpl;
+    /// @notice GK: a second TacitBoxGK, which only receive boxes clone. Its own address gives receive boxes their own
+    ///         code hash, so the call policy can tell them from every other box.
+    address public immutable receiveBoxImpl;
     /// @notice PoseidonT5 for receive-box leaves; address(0) disables receive boxes.
     IPoseidonT5 public immutable POSEIDON4;
     uint256 internal immutable ASSET_FIELD; // the pool's `asset` public input
-    /// GK: the CREATE2 init code hash and the runtime code hash of a box (a PUSH0 clone of `boxImpl`).
-    bytes32 internal immutable BOX_INIT_HASH;
-    bytes32 internal immutable BOX_CODEHASH;
+    /// GK: the CREATE2 init code hash and the runtime code hash of a receive box (a PUSH0 clone of `receiveBoxImpl`).
+    bytes32 internal immutable RECEIVE_BOX_INIT_HASH;
+    bytes32 internal immutable RECEIVE_BOX_CODEHASH;
 
     bytes32 internal constant DEPOSIT_TAG = keccak256("tacit-evm-pool-deposit-box-v1");
     bytes32 internal constant WRAP_TAG = keccak256("tacit-evm-pool-wrap-box-v1");
@@ -143,10 +142,7 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
 
     error BadTarget();
     error BadIntent();
-    error BadPermit2();
     error AmountTooLarge();
-    error ShortSwapOutput();
-    error ZRouterCallFailed();
     error NotExpired();
     error NothingToReclaim();
     error Expired();
@@ -168,29 +164,28 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
 
     /// @dev GK: `avs_` and `schnorrRegistry_` wire the router to Gas Killer, as the pool is wired; nested settlement needs
     ///      both on the same registry, and that registry must implement ISchnorrApprovalRegistry.
-    constructor(address pool_, address zRouter_, address permit2_, address v1_, address poseidon4_, address avs_, address schnorrRegistry_) {
+    /// @dev GK: upstream's `zRouter_` and `permit2_` are gone with the zaps and Permit2 deposits.
+    constructor(address pool_, address v1_, address poseidon4_, address avs_, address schnorrRegistry_) {
         if (pool_ == address(0) || pool_.code.length == 0) revert BadTarget();
-        if (zRouter_ != address(0) && zRouter_.code.length == 0) revert BadTarget();
-        if (permit2_ != address(0) && permit2_.code.length == 0) revert BadTarget();
         if (v1_ != address(0) && v1_.code.length == 0) revert BadTarget();
         if (poseidon4_ != address(0) && poseidon4_.code.length == 0) revert BadTarget();
         POOL = ITacitEvmPool(pool_);
         ASSET = ITacitEvmPool(pool_).ASSET();
         POSEIDON4 = IPoseidonT5(poseidon4_);
         ASSET_FIELD = uint256(keccak256(abi.encode(block.chainid, pool_, ASSET))) % P;
-        ZROUTER = zRouter_;
-        PERMIT2 = IPermit2(permit2_);
         V1 = IConfidentialPoolWrap(v1_);
         boxImpl = address(new TacitBoxGK());
-        BOX_INIT_HASH = LibClone.initCodeHash_PUSH0(boxImpl); // GK
-        BOX_CODEHASH = keccak256(abi.encodePacked(hex"5f5f365f5f37365f73", boxImpl, hex"5af43d5f5f3e6029573d5ffd5b3d5ff3")); // GK
+        receiveBoxImpl = address(new TacitBoxGK()); // GK
+        RECEIVE_BOX_INIT_HASH = LibClone.initCodeHash_PUSH0(receiveBoxImpl); // GK
+        RECEIVE_BOX_CODEHASH = keccak256( // GK: LibClone's PUSH0 clone runtime code
+        abi.encodePacked(hex"5f5f365f5f37365f73", receiveBoxImpl, hex"5af43d5f5f3e6029573d5ffd5b3d5ff3"));
         _setAvsAddress(avs_); // GK
         _setSchnorrRegistry(schnorrRegistry_); // GK
         // The pool pulls only from its caller, and this router calls it only with its own deposits.
         if (ASSET != address(0)) SafeTransferLib.safeApproveWithRetry(ASSET, pool_, type(uint256).max);
     }
 
-    /// ETH arrives from box releases and from token→ETH zap swaps.
+    /// ETH arrives from box releases and receive-box sweeps.
     receive() external payable {}
 
     // ──────────────────── 1–2. Deposits with a signature approval, and zaps ────────────────────
@@ -259,7 +254,7 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
 
     /// @notice The receive box address for note key `npk` with sweep fee cap `feeBps`.
     function receiveBoxOf(uint256 npk, uint16 feeBps) public view returns (address) {
-        return _boxAt(_receiveSalt(npk, feeBps));
+        return _boxAt(receiveBoxImpl, _receiveSalt(npk, feeBps));
     }
 
     /// @notice What the next sweep of `receiveBoxOf(npk, feeBps)` proves against: its sweep number `n`, the note's
@@ -287,13 +282,13 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
             revert BadIntent();
         }
         bytes32 salt = _receiveSalt(npk, feeBps);
-        address box = _boxAt(salt);
+        address box = _boxAt(receiveBoxImpl, salt);
         if (_balanceOf(ASSET, box) != amount) revert BadIntent();
         uint256 n = receiveCount[box]++;
         uint256 rho = _receiveRho(box, n);
         uint256 value = amount - t.fee;
         if (t.publicInputs[9] != POSEIDON4.hash([ASSET_FIELD, value, npk, rho])) revert BadIntent();
-        _ensureBox(salt, box);
+        _ensureBox(receiveBoxImpl, salt, box);
         if (ASSET == address(0)) {
             // Closing hands the box's ETH to this router and removes its code, so the address keeps taking plain
             // transfers. If closing fails or leaves the ETH, the box keeps its code and releases it instead.
@@ -363,10 +358,15 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
 
     // ──────────────────── GK: call policy ────────────────────
 
-    /// GK: a signed program comes only from `sweepReceive`, the router's one tracked function, which deploys the
-    /// receive box, empties it into this router (`close`, or `release` as the fallback) and deposits into the pool as
-    /// a nested frame. So a program may deploy a box, call `close()` or `release(token, this router, amount)` on a box
-    /// with no ETH, and settle the pool's frame. It can't call anything else as the router.
+    /// GK: a signed program comes only from `sweepReceive`, the router's one tracked function. A sweep deploys its
+    /// receive box, empties it into this router (`close`, or `release` as the fallback) and deposits into the pool:
+    /// as a nested frame when the pool settles as part of the tree, or as a plain `transact` call, which the pool
+    /// checks natively, when it doesn't. So a program may only:
+    /// - CREATE2 a receive box (a clone of `receiveBoxImpl`) with no value;
+    /// - call `close()` or `release(ASSET, this router, amount)` on a receive box, with no value;
+    /// - settle a NESTED frame on the pool, or call the pool's `transact`.
+    /// Deposit boxes, wrap boxes and call escrows clone `boxImpl`, so their code hash differs and no program can touch
+    /// them. A program can still empty a receive box into the pool, the job a sweep does: the quorum attests the sweep.
     function _authorizeCall(uint256 index, StateUpdateType kind, address target, uint256 value, bytes memory data)
         internal
         view
@@ -375,16 +375,23 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
         if (kind == StateUpdateType.NESTED) {
             if (target == address(POOL)) return;
         } else if (kind == StateUpdateType.CREATE2) {
-            if (value == 0 && keccak256(data) == BOX_INIT_HASH) return;
-        } else if (kind == StateUpdateType.CALL && value == 0 && target.codehash == BOX_CODEHASH && data.length >= 4) {
+            if (value == 0 && keccak256(data) == RECEIVE_BOX_INIT_HASH) return;
+        } else if (kind == StateUpdateType.CALL && data.length >= 4) {
             bytes4 selector = bytes4(data);
-            if (selector == TacitBoxGK.close.selector && data.length == 4) return;
-            if (selector == TacitBoxGK.release.selector && data.length == 100) {
-                uint256 to;
-                assembly {
-                    to := mload(add(data, 0x44)) // release's second argument, after the length word and selector
+            if (target == address(POOL)) {
+                if (selector == ITacitEvmPool.transact.selector) return;
+            } else if (value == 0 && target.codehash == RECEIVE_BOX_CODEHASH) {
+                if (selector == TacitBoxGK.close.selector && data.length == 4) return;
+                if (selector == TacitBoxGK.release.selector && data.length == 100) {
+                    uint256 token;
+                    uint256 to;
+                    assembly {
+                        // release's first two arguments, after the length word and the selector
+                        token := mload(add(data, 0x24))
+                        to := mload(add(data, 0x44))
+                    }
+                    if (token == uint256(uint160(ASSET)) && to == uint256(uint160(address(this)))) return;
                 }
-                if (to == uint256(uint160(address(this)))) return;
             }
         }
         revert CallNotAllowed(index);
@@ -484,11 +491,19 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
     }
 
     function _boxAt(bytes32 salt) internal view returns (address) {
-        return LibClone.predictDeterministicAddress_PUSH0(boxImpl, salt, address(this));
+        return _boxAt(boxImpl, salt);
+    }
+
+    function _boxAt(address impl, bytes32 salt) internal view returns (address) {
+        return LibClone.predictDeterministicAddress_PUSH0(impl, salt, address(this));
     }
 
     function _ensureBox(bytes32 salt, address box) internal {
-        if (box.code.length == 0) LibClone.cloneDeterministic_PUSH0(boxImpl, salt);
+        _ensureBox(boxImpl, salt, box);
+    }
+
+    function _ensureBox(address impl, bytes32 salt, address box) internal {
+        if (box.code.length == 0) LibClone.cloneDeterministic_PUSH0(impl, salt);
     }
 
     function _deployBox(bytes32 salt) internal returns (address box) {

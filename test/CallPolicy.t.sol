@@ -6,21 +6,29 @@ import {LibClone} from "solady/utils/LibClone.sol";
 import {TacitEvmPoolGK} from "../src/TacitEvmPoolGK.sol";
 import {TacitEvmPoolRouterGK, TacitBoxGK} from "../src/TacitEvmPoolRouterGK.sol";
 import {AcceptTransact} from "./upstream/TacitEvmPool.t.sol";
+import {ITacitEvmPool} from "../src/upstream/TacitEvmPoolRouter.sol";
 import {StateUpdateType, StateChangeHandlerLib} from "gas-killer-sdk/StateChangeHandlerLib.sol";
 import {MockSchnorrStakeRegistry} from "./mocks/MockSchnorrStakeRegistry.sol";
 
 /// Exposes the router's call policy and box deployment.
 contract RouterHarness is TacitEvmPoolRouterGK {
     constructor(address pool_, address avs_, address registry_)
-        TacitEvmPoolRouterGK(pool_, address(0), address(0), address(0), address(0), avs_, registry_)
+        TacitEvmPoolRouterGK(pool_, address(0), address(0), avs_, registry_)
     {}
 
     function authorize(StateUpdateType kind, address target, uint256 value, bytes memory data) external view {
         _authorizeCall(0, kind, target, value, data);
     }
 
+    /// A deposit box, wrap box or call escrow: a clone of `boxImpl`.
     function deployBox(bytes32 salt) external returns (address) {
         return _deployBox(salt);
+    }
+
+    /// A receive box: a clone of `receiveBoxImpl`.
+    function deployReceiveBox(bytes32 salt) external returns (address box) {
+        box = _boxAt(receiveBoxImpl, salt);
+        _ensureBox(receiveBoxImpl, salt, box);
     }
 }
 
@@ -114,33 +122,39 @@ contract CallPolicyTest is Test {
         vm.expectRevert(abi.encodeWithSelector(TacitEvmPoolRouterGK.CallNotAllowed.selector, 0));
     }
 
-    function test_router_allows_nesting_only_the_pool() public {
+    function test_router_allows_settling_the_pool_nested_or_flat() public {
         router.authorize(StateUpdateType.NESTED, address(pool), 1 ether, "");
+        router.authorize(StateUpdateType.CALL, address(pool), 1 ether, abi.encodeWithSelector(ITacitEvmPool.transact.selector));
         _rejected();
         router.authorize(StateUpdateType.NESTED, bob, 0, "");
+        _rejected(); // any other pool function
+        router.authorize(StateUpdateType.CALL, address(pool), 0, abi.encodeCall(TacitEvmPoolGK.checkBacked, ()));
     }
 
-    function test_router_allows_deploying_only_a_box() public {
-        bytes memory boxInit = LibClone.initCode_PUSH0(router.boxImpl());
-        router.authorize(StateUpdateType.CREATE2, address(0), 0, boxInit);
+    function test_router_allows_deploying_only_a_receive_box() public {
+        bytes memory receiveInit = LibClone.initCode_PUSH0(router.receiveBoxImpl());
+        bytes memory otherInit = LibClone.initCode_PUSH0(router.boxImpl());
+        router.authorize(StateUpdateType.CREATE2, address(0), 0, receiveInit);
         _rejected();
-        router.authorize(StateUpdateType.CREATE2, address(0), 1, boxInit);
+        router.authorize(StateUpdateType.CREATE2, address(0), 1, receiveInit);
+        _rejected(); // a deposit box, wrap box or call escrow
+        router.authorize(StateUpdateType.CREATE2, address(0), 0, otherInit);
         _rejected();
-        router.authorize(StateUpdateType.CREATE2, address(0), 0, LibClone.initCode_PUSH0(bob));
-        _rejected();
-        router.authorize(StateUpdateType.CREATE, address(0), 0, boxInit);
+        router.authorize(StateUpdateType.CREATE, address(0), 0, receiveInit);
     }
 
-    function test_router_allows_emptying_a_box_into_itself() public {
-        address box = router.deployBox(keccak256("salt"));
+    function test_router_allows_emptying_a_receive_box_into_itself() public {
+        address box = router.deployReceiveBox(keccak256("salt"));
         router.authorize(StateUpdateType.CALL, box, 0, abi.encodeCall(TacitBoxGK.close, ()));
         router.authorize(StateUpdateType.CALL, box, 0, abi.encodeCall(TacitBoxGK.release, (address(0), address(router), 1 ether)));
     }
 
-    function test_router_rejects_other_box_calls() public {
-        address box = router.deployBox(keccak256("salt"));
+    function test_router_rejects_other_receive_box_calls() public {
+        address box = router.deployReceiveBox(keccak256("salt"));
         _rejected(); // releasing anywhere but the router
         router.authorize(StateUpdateType.CALL, box, 0, abi.encodeCall(TacitBoxGK.release, (address(0), bob, 1 ether)));
+        _rejected(); // releasing a token other than the pool asset
+        router.authorize(StateUpdateType.CALL, box, 0, abi.encodeCall(TacitBoxGK.release, (makeAddr("token"), address(router), 1)));
         _rejected(); // with value
         router.authorize(StateUpdateType.CALL, box, 1, abi.encodeCall(TacitBoxGK.close, ()));
         _rejected(); // running a call intent
@@ -149,13 +163,25 @@ contract CallPolicyTest is Test {
         router.authorize(StateUpdateType.CALL, box, 0, "");
     }
 
-    function test_router_rejects_calls_to_anything_but_a_box() public {
+    /// Deposit boxes, wrap boxes and call escrows hold funds outside the pool. No program may touch them.
+    function test_router_rejects_every_call_to_other_boxes() public {
+        address box = router.deployBox(keccak256("salt"));
+        _rejected();
+        router.authorize(StateUpdateType.CALL, box, 0, abi.encodeCall(TacitBoxGK.close, ()));
+        _rejected();
+        router.authorize(StateUpdateType.CALL, box, 0, abi.encodeCall(TacitBoxGK.release, (address(0), address(router), 1 ether)));
+    }
+
+    function test_router_rejects_calls_to_anything_else() public {
         _rejected();
         router.authorize(StateUpdateType.CALL, bob, 0, "");
-        _rejected();
-        router.authorize(StateUpdateType.CALL, address(pool), 0, abi.encodeCall(TacitBoxGK.close, ()));
-        address impl = router.boxImpl();
-        _rejected(); // the box implementation itself isn't a box
+        address impl = router.receiveBoxImpl();
+        _rejected(); // the receive box implementation itself isn't a receive box
         router.authorize(StateUpdateType.CALL, impl, 0, abi.encodeCall(TacitBoxGK.close, ()));
+    }
+
+    function test_receive_boxes_are_distinct_from_other_boxes() public view {
+        assertTrue(router.receiveBoxImpl() != router.boxImpl());
+        assertTrue(router.receiveBoxOf(1, 100) != address(0));
     }
 }

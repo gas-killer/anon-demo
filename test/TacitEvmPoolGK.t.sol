@@ -322,11 +322,25 @@ contract TacitEvmPoolGKTest is Test {
         vm.expectRevert(GasKillerSDK.InvalidQuorumSignature.selector);
         _verify(s.updates, s.transitionIndex, 5 ether + 1);
 
-        // Even if the quorum signed the same diff as a zero-value transition, checkBacked() refuses it.
+        // Even if the quorum signed the same diff as a zero-value transition, checkBacked() refuses it: the settlement
+        // reverts with RevertingContext wrapping Unbacked().
         registry.expect(_hash(s, 0));
         vm.prank(settler);
-        vm.expectRevert(); // RevertingContext wrapping Unbacked()
-        _verify(s.updates, s.transitionIndex, 0);
+        (bool ok, bytes memory ret) = address(pool).call(
+            abi.encodeCall(
+                pool.verifyAndUpdate,
+                (uint32(block.number - 1), s.updates, s.transitionIndex, TacitEvmPoolGK.transact.selector, 0, address(0), new address[](0))
+            )
+        );
+        assertFalse(ok);
+        assertEq(bytes4(ret), StateChangeHandlerLib.RevertingContext.selector);
+        bytes memory inner;
+        assembly {
+            inner := add(ret, 4)
+            mstore(inner, sub(mload(ret), 4))
+        }
+        (,, bytes memory revertData,) = abi.decode(inner, (uint256, address, bytes, bytes));
+        assertEq(bytes4(revertData), TacitEvmPoolGK.Unbacked.selector);
 
         assertEq(pool.owed(), 1 ether);
         assertEq(pool.root(), bytes32(_rootOf(1)));

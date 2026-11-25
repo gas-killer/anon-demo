@@ -51,8 +51,10 @@ The ceremony verifier is deployed from Tacit's source and the deploy script asse
 verifier Tacit runs on mainnet (`0x2d705e…a3ac`). The router is Tacit's (receive and deposit boxes, withdraw-and-call)
 with Gas Killer nested settlement for sweeps (`src/TacitEvmPoolRouterGK.sol`, see Take-in below), pointed at this pool.
 Its call policy lets a sweep's program do only what a sweep does: deploy the receive box, empty it into the router and
-settle the pool's deposit frame. Upstream's signature-approval deposits and zaps are removed: they deposit an ERC-20 or
-need zRouter, neither of which this ETH pool uses, and without them the router fits the contract size limit.
+deposit into the pool, as a nested frame or a plain `transact` call. Receive boxes clone their own implementation, so
+deposit boxes, wrap boxes and call escrows, which hold funds outside the pool, are out of any program's reach.
+Upstream's signature-approval deposits and zaps are removed: they deposit an ERC-20 or need zRouter, neither of which
+this ETH pool uses, and without them the router fits the contract size limit.
 
 ### Measured on Sepolia
 
@@ -111,7 +113,7 @@ want the direct path for large withdrawals, or a fraud-proof window.
 | Verifier (ceremony) | [`0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D`](https://sepolia.etherscan.io/address/0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D#code) |
 | Gas Killer Schnorr registry | `0xC3550328D09EDC4dfda4f171fB1CE39269A2E4f0` (approval-capable, since 20 October) |
 | Gas Killer AVS | `0x0eF3c25243004C0F81Dc678c3411E619D61577ef` |
-| PoseidonT5 / Permit2 | the standard deterministic deployments |
+| PoseidonT5 | the standard deterministic deployment |
 
 Deploy block and addresses: [`deployments/11155111.json`](deployments/11155111.json).
 

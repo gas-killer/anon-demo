@@ -100,9 +100,10 @@ export function makeGasKillerSigner({ chain, rpcUrl, pool, router = null, settle
       const tree = p.data.slice(0, 10).toLowerCase() === TREE;
       const call = tree ? null : decodeFunctionData({ abi: SDK_ABI, data: p.data });
       if (!tree && (call.functionName !== 'verifyAndUpdate' || String(call.args[3]).toLowerCase() !== data.slice(0, 10).toLowerCase())) throw new Error('Gas Killer payload is not a settlement of this call');
-      // The deposit's ETH travels with the settlement; the pool's backing check reverts the settlement without it.
-      const settleValue = BigInt(p.value) > value ? BigInt(p.value) : value;
-      const tx = { account, to: p.to, data: p.data, value: settleValue };
+      // The settlement carries exactly the ETH the task was analyzed with: the signed digest binds it, so any other
+      // value fails the quorum check.
+      if (BigInt(p.value) !== value) throw new Error(`Gas Killer payload carries ${p.value} wei, not the ${value} this call sends`);
+      const tx = { account, to: p.to, data: p.data, value };
       try { await pub.call(tx); } catch (e) { lastError = `payload no longer valid: ${String(e.shortMessage || e.message).split('\n')[0]}`; log(lastError); continue; }
       log(`signed in ${((Date.now() - t0) / 1000).toFixed(1)}s (${tree ? 'nested tree' : `transition ${call.args[2]}`}, ${(p.data.length - 2) / 2} bytes); settling`);
       const hash = await wallet.sendTransaction({ ...tx, gas: BigInt(Math.ceil(Number(p.estimated_gas || 400_000) * 1.3)) });
