@@ -184,4 +184,19 @@ contract CallPolicyTest is Test {
         assertTrue(router.receiveBoxImpl() != router.boxImpl());
         assertTrue(router.receiveBoxOf(1, 100) != address(0));
     }
+
+    /// Tacit's client (lib/tacit/dapp/evm-pool-gateway.js `receiveBoxAddress`, and the page's copy) derives a receive box
+    /// from the clone of the router's nonce-1 creation at salt keccak256(abi.encode(RECEIVE_TAG, npk, feeBps)). The router
+    /// must agree, or the private ETH address the wallet shows is one the router can never sweep.
+    function test_receive_boxes_are_where_the_client_derives_them() public view {
+        address impl = vm.computeCreateAddress(address(router), 1);
+        assertEq(router.receiveBoxImpl(), impl, "the receive-box template is the router's first creation");
+        uint256 npk = 12345;
+        uint16 feeBps = 100;
+        bytes32 salt = keccak256(abi.encode(keccak256("tacit-evm-pool-receive-box-v1"), npk, feeBps));
+        bytes32 initHash = keccak256(
+            abi.encodePacked(hex"602d5f8160095f39f35f5f365f5f37365f73", impl, hex"5af43d5f5f3e6029573d5ffd5b3d5ff3")
+        );
+        assertEq(router.receiveBoxOf(npk, feeBps), vm.computeCreate2Address(salt, initHash, address(router)));
+    }
 }

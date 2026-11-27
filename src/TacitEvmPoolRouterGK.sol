@@ -174,8 +174,10 @@ contract TacitEvmPoolRouterGK is ReentrancyGuardTransient, GasKillerNestedSDK {
         POSEIDON4 = IPoseidonT5(poseidon4_);
         ASSET_FIELD = uint256(keccak256(abi.encode(block.chainid, pool_, ASSET))) % P;
         V1 = IConfidentialPoolWrap(v1_);
-        boxImpl = address(new TacitBoxGK());
+        // GK: the receive-box template comes first, at this router's nonce 1, where Tacit's client derives receive
+        // boxes from; the template for deposit boxes, wrap boxes and call escrows is at nonce 2.
         receiveBoxImpl = address(new TacitBoxGK()); // GK
+        boxImpl = address(new TacitBoxGK());
         RECEIVE_BOX_INIT_HASH = LibClone.initCodeHash_PUSH0(receiveBoxImpl); // GK
         RECEIVE_BOX_CODEHASH = keccak256( // GK: LibClone's PUSH0 clone runtime code
         abi.encodePacked(hex"5f5f365f5f37365f73", receiveBoxImpl, hex"5af43d5f5f3e6029573d5ffd5b3d5ff3"));
