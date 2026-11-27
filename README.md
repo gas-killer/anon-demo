@@ -108,8 +108,10 @@ want the direct path for large withdrawals, or a fraud-proof window.
 
 | | |
 |---|---|
-| Pool (`TacitEvmPoolGK`) | [`0x0cFB996D3cFDD7582650c6B41cda4CB9c63C22D6`](https://sepolia.etherscan.io/address/0x0cFB996D3cFDD7582650c6B41cda4CB9c63C22D6#code) |
-| Router (`TacitEvmPoolRouterGK`) | [`0x31C457cDb23F968a7BfE5295987c80C96575805F`](https://sepolia.etherscan.io/address/0x31C457cDb23F968a7BfE5295987c80C96575805F#code) |
+| Pool (`TacitEvmPoolGK`) | [`0xca652e2e2c56Dc7d71963672E33156f8b04887e5`](https://sepolia.etherscan.io/address/0xca652e2e2c56Dc7d71963672E33156f8b04887e5#code) |
+| Router (`TacitEvmPoolRouterGK`) | [`0xA46aF2373E0dd084D50F38F859b45b09B08057b6`](https://sepolia.etherscan.io/address/0xA46aF2373E0dd084D50F38F859b45b09B08057b6#code) |
+| Box template (`TacitBoxGK`: deposit boxes, wrap boxes, call escrows) | [`0xAc4DE26fa5Af7849A4AAB367245aa03457E09F5E`](https://sepolia.etherscan.io/address/0xAc4DE26fa5Af7849A4AAB367245aa03457E09F5E#code) |
+| Receive-box template (`TacitBoxGK`) | [`0x5C22B0851E428ec419530e480D0c62a06aAB2162`](https://sepolia.etherscan.io/address/0x5C22B0851E428ec419530e480D0c62a06aAB2162#code) |
 | Verifier (ceremony) | [`0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D`](https://sepolia.etherscan.io/address/0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D#code) |
 | Gas Killer Schnorr registry | `0xC3550328D09EDC4dfda4f171fB1CE39269A2E4f0` (approval-capable, since 20 October) |
 | Gas Killer AVS | `0x0eF3c25243004C0F81Dc678c3411E619D61577ef` |
@@ -117,8 +119,7 @@ want the direct path for large withdrawals, or a fraud-proof window.
 
 Deploy block and addresses: [`deployments/11155111.json`](deployments/11155111.json).
 
-All four are verified on Etherscan and Sourcify (exact match), including the deposit-box template the router creates
-(`TacitBoxGK`, [`0x5214…43B0`](https://sepolia.etherscan.io/address/0x521495b13fCC38256647132c4923461846BA43B0#code)). To verify a
+All five are verified on Etherscan and Sourcify; the verifier is the one deployed for the first suite, reused. To verify a
 new deployment: `forge verify-contract <address> <path>:<name> --chain sepolia --verifier etherscan --watch` with
 `ETHERSCAN_API_KEY` set (constructor args from `broadcast/…/run-latest.json`), and `--verifier sourcify` for Sourcify.
 
