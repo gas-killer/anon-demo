@@ -132,16 +132,8 @@ for (const [label, path] of [['6a. alice sweeps her private ETH address (first s
   await signer.send({ to: box, data: '0x', value: payBox }).then((h) => pub.waitForTransactionReceipt({ hash: h }));
   log(`   funder paid ${eth(payBox)} ETH to alice's private ETH address ${box}`);
   const before = (await alice.sync()).balance;
-  if (path === 'gk') {
-    // Settles as a nested tree where the fleet admits CREATE2 in one (gas-analyzer#232); an older fleet refuses it, and
-    // the box is then swept directly.
-    const refused = await step(label, path, () => alice.sweep({ onStep: onStep('alice') })).then(() => null, (e) => String(e.message));
-    if (refused !== null) {
-      if (!/CREATE\/CREATE2/.test(refused)) throw new Error(`unexpected sweep refusal: ${refused}`);
-      log('   refused: this fleet does not allow CREATE/CREATE2 in a tree; sweeping it directly');
-      await step(`${label.split('.')[0]}. alice sweeps it directly instead`, 'direct', () => alice.sweep({ onStep: onStep('alice') }));
-    }
-  } else await step(label, path, () => alice.sweep({ onStep: onStep('alice') }));
+  // The Gas Killer sweep settles as a tree rooted at the router; a refusal fails the run.
+  await step(label, path, () => alice.sweep({ onStep: onStep('alice') }));
   const a3 = await until(async () => { const x = await alice.sync(); return x.balance === before + payBox && x; }, 'alice finds the swept note');
   log(`   alice's private balance ${eth(a3.balance)} ETH`);
 }
