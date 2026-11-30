@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    name: Contracts (build, sizes, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.9.0
+
+      # setup.sh fetches the pinned dependencies into lib/ (gitignored); the pins live in setup.sh.
+      - name: Cache lib/
+        uses: actions/cache@v4
+        with:
+          path: lib
+          key: lib-${{ hashFiles('setup.sh') }}
+
+      - name: Fetch dependencies
+        run: ./setup.sh
+
+      # Fails if a deployable contract is over the 24 KiB code size limit; the router is close to it.
+      - name: Build and check sizes
+        run: forge build --sizes
+
+      - name: Test
+        run: forge test -vvv
+
+  web:
+    name: Web page and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The page and api/_config.js are committed build outputs (the deployed site has no build step), so they must be
+      # what build.mjs makes from upstream/page.html and deployments/11155111.json.
+      - name: Build the page
+        run: node web/build.mjs
+
+      - name: Committed build is up to date
+        run: |
+          if ! git diff --exit-code -- web/public web/api/_config.js; then
+            echo "::error::web/public or web/api/_config.js differs from what web/build.mjs makes; run 'node web/build.mjs' and commit the result."
+            exit 1
+          fi
+
+      - name: Scripts parse
+        run: |
+          for f in client/*.js client/*.mjs web/*.mjs web/api/*.js web/api/relay/*.js web/dev/*.js; do
+            node --check "$f"
+          done
