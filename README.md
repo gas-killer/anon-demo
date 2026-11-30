@@ -58,20 +58,19 @@ this ETH pool uses, and without them the router fits the contract size limit.
 
 ### Measured on Sepolia
 
-`npm run e2e` on 20 October 2026: real proofs from Tacit's ceremony key (about 11 s each in Node), real Gas Killer
-operator signatures, Tacit's own wallet library finding every note by scanning. The shield pair is from
-`node client/shield-gk.mjs [--direct]`, run back to back, because the e2e's first direct shield is the pool's first
-deposit ever and pays for fresh storage.
+`npm run e2e` on 30 November 2026, against Gas Killer service v0.5.3 (gas-analyzer v0.3.2): real proofs from
+Tacit's ceremony key (about 4 s each in Node), real Gas Killer operator signatures, Tacit's own wallet library finding
+every note by scanning. Each pair is the same action sent directly and through Gas Killer, back to back.
 
 | Action | Direct (pool checks the proof) | Through Gas Killer | Saving |
 |---|---|---|---|
-| Shield (your wallet sends it, with its ETH) | 671,939 gas ([tx](https://sepolia.etherscan.io/tx/0x0566a01d483059f37f6196e010f38d1b751b12bcaddfeb5d755bb9559b974d99)) | 444,437 gas ([tx](https://sepolia.etherscan.io/tx/0xbfe32b1899228181b601dbb58f5e3c64ca360953df9d9c9e9942a48fd49cba8e)) | 34% |
-| Private send, with change | 657,227 gas ([tx](https://sepolia.etherscan.io/tx/0xc25c8a663c79d885493082665e546fe8679e3e86f57d66359a345c76fdc9f106)) | 423,337 gas ([tx](https://sepolia.etherscan.io/tx/0xfe49bb5f4ac04b9a5760fe096c9162e2e45260855d84bbdb30002f13c572ba22)) | 36% |
-| Withdraw to a new address, with change | 861,805 gas ([tx](https://sepolia.etherscan.io/tx/0x8f8228268c4abbf87e26fa98a5b64a88c6fe538e10ba6e4a0affd2741e8b609d)) | 634,297 gas ([tx](https://sepolia.etherscan.io/tx/0x19444933d00fc42e145e4369c900b774498438c49ba9171bd3f007a32806763e)) | 26% |
-| Withdraw everything (no change note) | — | 318,845 gas ([tx](https://sepolia.etherscan.io/tx/0x13e2ad312b40626f0a8dad220ecd03638925d7670fbcd30539c369bab040e4b5)) | |
-| Take-in: receive-box sweep (not the box's first) | 637,411 gas ([tx](https://sepolia.etherscan.io/tx/0x132ef3f8234e26aa2b61ce3669b720b906de8ba3e9965867f91aa7ff92a6be07)) | 394,079 gas ([tx](https://sepolia.etherscan.io/tx/0x12c0dcc1525e41c99758260f1bff3903e73e59124094f8cf9cec7f94ab92dca7)), a nested tree | 38% |
+| Shield (your wallet sends it, with its ETH) | 672,054 gas ([tx](https://sepolia.etherscan.io/tx/0x548902278e95cff409c9c90b466e7aa177ec71e59954c457af85fde663098eaa)) | 475,266 gas ([tx](https://sepolia.etherscan.io/tx/0xfa2235d03aa9281f7f6c4830f886fb6338a40fa7494aa55bd11a3bcc53f63895)) | 29% |
+| Private send, with change | 657,261 gas ([tx](https://sepolia.etherscan.io/tx/0xbe45de7ec8e7b295e00a737865a8886cc3a678137734f6765cc9b6b011197c64)) | 438,736 gas ([tx](https://sepolia.etherscan.io/tx/0xe91eb590683b631064815bc535d562c5b9515d86d799b20729959eba73e77086)) | 33% |
+| Withdraw to a new address, with change | 861,887 gas ([tx](https://sepolia.etherscan.io/tx/0xca4b7daf981b541b163f57a5914887beaced532379dbd4ed1bb6cfdb306a8976)) | 650,549 gas ([tx](https://sepolia.etherscan.io/tx/0x7dd19ec27da7455ef49cf5112faa11ee028ef0e09fe4eec67ec1e32f1ddc87ff)) | 25% |
+| Withdraw everything (no change note) | — | 334,110 gas ([tx](https://sepolia.etherscan.io/tx/0x5addc61fadc69938c6fc71856b3fb81235af42b86d27e41ff707f9c8d21c6113)) | |
+| Take-in: receive-box sweep (not the box's first) | 637,570 gas ([tx](https://sepolia.etherscan.io/tx/0xb34792bcbfb2c9a88f7cd33e02f27d27852292c5795b0e355917c9a3ea622e55)) | 442,020 gas ([tx](https://sepolia.etherscan.io/tx/0xec46c83f0a300a0a039d3a111f3ffe9502e2aa7c258879f6523a7145a23efd68)), a nested tree | 31% |
 
-The quorum signed each one in about 3 s. Withdrawals paid the exact amounts, and the pool ended backed
+The quorum signed each one in 2–4 s. Withdrawals paid the exact amounts, and the pool ended backed
 (`balance == owed`).
 
 Sepolia's Glamsterdam fork repriced gas between 5 and 14 October. Storage writes, which are most of what a settlement
@@ -88,12 +87,14 @@ with `GasKillerNestedSDK` and a tracked `sweepReceive`; the pool inherits `GasKi
 the testnet's approval-capable registry (`0xC355…E4f0`), which nesting needs.
 
 This settles since 21 October: gas-analyzer#232 admits CREATE/CREATE2 in a nested tree under the fleet's `unbounded`
-profile, charged at its traced gas (#236 rejects a create that failed), and the service picked it up in #505. Before
-that the testnet refused the sweep ("unbounded profile does not allow CREATE/CREATE2"); the e2e's step 6c still
-recognises that refusal and sweeps directly.
+profile, charged at its traced gas (#236 rejects a create that failed), and the service picked it up in #505. The pool's
+frame nests because its program pins the proof check by the verifier's code instead of running it: from solidity-sdk
+v0.2.0 until gas-analyzer v0.3.2 (#282) the analyzer priced that check as if settlement ran it, kept the pool as a plain
+`CALL`, and the sweep cost slightly more through Gas Killer than directly. The e2e's step 6c fails if the testnet
+refuses the sweep.
 
-A steady-state sweep: 637,411 gas direct, 394,079 through Gas Killer (38% less). A box's first sweep writes fresh
-router storage and costs more either way (about 590k through Gas Killer and 860k direct). Sent directly, the router
+A steady-state sweep: 637,570 gas direct, 442,020 through Gas Killer (31% less). A box's first sweep writes fresh
+router storage and costs more (735,490 gas direct). Sent directly, the router
 behaves as Tacit's, plus the transition counter `trackState` writes. `client/nested-probe.mjs` checks the service
 settles nested trees at all, against the SDK's nested-deposit example.
 
