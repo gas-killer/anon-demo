@@ -68,6 +68,10 @@ patch('identity message',
   "const IDENTITY = ['Tacit identity', '', 'Signing this creates your Tacit private key. Anyone who has this signature controls all of your Tacit funds.', '', 'Sign it only in a Tacit app you trust. Every Tacit app asks for exactly this message.', '', 'network: mainnet', 'version: 1'].join('\\n');",
   "const IDENTITY = ['Gas Killer demo identity (Sepolia)', '', 'Signing this creates your private key for the Gas Killer private ETH demo on Sepolia testnet.', '', 'It is not a Tacit key and opens no Tacit balance anywhere else.', '', 'network: sepolia', 'version: 1'].join('\\n');");
 
+// The page refuses a key other than the one an account opened before. A new message is a new key, so it gets its own
+// record, or everyone who signed the earlier message would be locked out.
+patch('identity anchor', 'const anchor = `tacit-eth-identity-anchor:${a}`', 'const anchor = `gk-demo-identity-anchor-sepolia-v1:${a}`');
+
 patch('sign-in copy', 'One signature opens your Tacit key: the same key, with the same balances, as on tacit.finance.',
   'One signature opens your demo key. It is separate from any Tacit key: nothing here can touch a real Tacit balance.');
 

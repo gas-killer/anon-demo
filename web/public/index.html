@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8pi+2vG+3LhNRJVnFg0vFs/sEfUD0dKHQ4oQ2ju5fW4=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qbrb8OaReHY0X4YIB03nMtbpb/G4HNAfGu2o8Cng5dk=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>Private ETH · Gas Killer</title>
@@ -2873,7 +2873,7 @@ async function openWithWallet(say = () => {}) {
   const gen = ++SIGNIN, was = S.key, a = await connect(say), p = S.provider, msg = utf8(IDENTITY);
   const code = await p.request({ method: 'eth_getCode', params: [a, 'latest'] }).catch(() => '0x');
   if (/^0x[0-9a-f]+$/i.test(code) && !/^0x0*$/i.test(code) && !/^0xef0100[0-9a-f]{40}$/i.test(code)) throw new Error('A smart-contract wallet cannot open a Tacit key. Use an ordinary account.');
-  const anchor = `tacit-eth-identity-anchor:${a}`, first = !store.get(anchor);
+  const anchor = `gk-demo-identity-anchor-sepolia-v1:${a}`, first = !store.get(anchor);
   const signed = async (text) => {
     say(text);
     const b = unhex(await ask(p, 'personal_sign', ['0x' + hex(msg), a], say));
