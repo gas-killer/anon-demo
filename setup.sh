@@ -12,8 +12,8 @@ GK_SDK_COMMIT=v0.2.0                                    # gas-killer/solidity-sd
 if [ "$(git -C lib/solidity-sdk rev-parse HEAD)" != "$(git -C lib/solidity-sdk rev-parse -q --verify "$GK_SDK_COMMIT^{commit}" || true)" ]; then
   git -C lib/solidity-sdk fetch -q --tags origin
   git -C lib/solidity-sdk checkout -q "$GK_SDK_COMMIT"
-  git -C lib/solidity-sdk submodule update -q --init --depth 1 lib/openzeppelin-contracts
 fi
+git -C lib/solidity-sdk submodule update -q --init --depth 1 lib/openzeppelin-contracts
 if [ ! -d lib/tacit/dapp ]; then
   # The client half of Tacit: the wallet library, prover and ceremony artifacts.
   tmp=$(mktemp -d)

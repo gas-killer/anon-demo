@@ -124,6 +124,13 @@ All five are verified on Etherscan and Sourcify; the verifier is the one deploye
 new deployment: `forge verify-contract <address> <path>:<name> --chain sepolia --verifier etherscan --watch` with
 `ETHERSCAN_API_KEY` set (constructor args from `broadcast/…/run-latest.json`), and `--verifier sourcify` for Sourcify.
 
+The router was redeployed on its own after the suite, so that its receive-box template is its first creation, and
+`run-latest.json` doesn't cover it: it records the suite's first router, `0xa46af2373e0dd084d50f38f859b45b09b08057b6`,
+which is retired. The live router's constructor args are `(pool_ 0xca652e2e2c56Dc7d71963672E33156f8b04887e5, v1_
+0x0000000000000000000000000000000000000000, poseidon4_ 0x555333f3f677Ca3930Bf7c56ffc75144c51D9767, avs_
+0x0eF3c25243004C0F81Dc678c3411E619D61577ef, schnorrRegistry_ 0xC3550328D09EDC4dfda4f171fB1CE39269A2E4f0)`, as its
+`POOL()`, `V1()`, `POSEIDON4()`, `avsAddress()` and `schnorrRegistry()` return them.
+
 ## Run it
 
 ```bash
