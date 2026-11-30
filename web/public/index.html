@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z7k5QgD7dqgQnASbw9wjzGgaEaY9OHPIKW+uYkSi11E=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8pi+2vG+3LhNRJVnFg0vFs/sEfUD0dKHQ4oQ2ju5fW4=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>Private ETH · Gas Killer</title>
@@ -2867,7 +2867,7 @@ const signerFor = (c) => ({
 
 // The Tacit key is a hash of the wallet's signature over one fixed message, the same in every Tacit app, so the same
 // account opens the same key wherever it signs. A first signature is taken only when a second one is the same.
-const IDENTITY = ['Gas Killer demo identity (Sepolia)', '', 'Signing this creates your private key for the Gas Killer private ETH demo on Sepolia testnet.', '', 'It is not a Tacit key and opens no Tacit balance anywhere else.', '', 'network: mainnet', 'version: 1'].join('\n');
+const IDENTITY = ['Gas Killer demo identity (Sepolia)', '', 'Signing this creates your private key for the Gas Killer private ETH demo on Sepolia testnet.', '', 'It is not a Tacit key and opens no Tacit balance anywhere else.', '', 'network: sepolia', 'version: 1'].join('\n');
 let SIGNIN = 0;
 async function openWithWallet(say = () => {}) {
   const gen = ++SIGNIN, was = S.key, a = await connect(say), p = S.provider, msg = utf8(IDENTITY);
