@@ -50,7 +50,7 @@ export async function POST(request) {
       const p = task.payload;
       if (String(p.to).toLowerCase() !== POOL.toLowerCase() || BigInt(p.value) !== 0n) throw new Error('unexpected Gas Killer payload');
       const call = decodeFunctionData({ abi: POOL_ABI, data: p.data });
-      if (call.functionName !== 'verifyAndUpdate' || String(call.args[4]).toLowerCase() !== data.slice(0, 10).toLowerCase()) throw new Error('payload is not a settlement of transact()');
+      if (call.functionName !== 'verifyAndUpdate' || String(call.args[3]).toLowerCase() !== data.slice(0, 10).toLowerCase()) throw new Error('payload is not a settlement of transact()');
 
       const settle = { account, to: POOL, data: p.data, value: 0n };
       try {

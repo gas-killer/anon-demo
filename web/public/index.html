@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TbqR8uTCnHEbKLgGCqa2TZwB3LeLngItmBwAoekLKb8=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z7k5QgD7dqgQnASbw9wjzGgaEaY9OHPIKW+uYkSi11E=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>Private ETH · Gas Killer</title>
@@ -1032,7 +1032,7 @@ function gkReceipt(c, h) {
   Promise.all([batched(c, 'eth_getTransactionReceipt', [h]), batched(c, 'eth_getTransactionByHash', [h])]).then(([rc, tx]) => {
     if (!rc || !tx) { delete GK_RC[h]; return; }
     // verifyAndUpdate, or verifyAndUpdateTree (0xae3fe74c) for a take-in settled as a nested tree.
-    GK_RC[h] = { used: BigInt(rc.gasUsed), gk: lc(tx.input).startsWith('0x' + hex(selector('verifyAndUpdate(bytes32,uint32,bytes,uint256,bytes4,uint256,address,address[])'))) || lc(tx.input).startsWith('0xae3fe74c') };
+    GK_RC[h] = { used: BigInt(rc.gasUsed), gk: lc(tx.input).startsWith('0x' + hex(selector('verifyAndUpdate(uint32,bytes,uint256,bytes4,uint256,address,address[])'))) || lc(tx.input).startsWith('0xae3fe74c') };
     paintActivitySoon();
   }).catch(() => setTimeout(() => { delete GK_RC[h]; }, 30_000));
 }
@@ -2214,7 +2214,7 @@ function makePoolWallet({ chain, keys, prove, store = null, signer = null, feed 
     if (r.status === 409 && r.body.stale) return 'stale';
     const p = r.body.payload;
     if (r.status !== 200 || !p) { toast(`${r.body.error || 'Gas Killer could not sign this shield'}. Sending it without Gas Killer instead.`, true); return null; }
-    if (lc(p.to) !== lc(chain.pool) || BigInt(p.value) !== BigInt(tx.extAmount) || !lc(p.data).startsWith('0x82b35a01')) return null; // verifyAndUpdate
+    if (lc(p.to) !== lc(chain.pool) || BigInt(p.value) !== BigInt(tx.extAmount) || !lc(p.data).startsWith('0x57a9b002')) return null; // verifyAndUpdate(uint32,bytes,uint256,bytes4,uint256,address,address[])
     return { to: p.to, data: p.data, direct: r.body.gas?.direct ?? null };
   }
   async function transact({ ins, outs, ext = 0n, recipient = ZERO_ADDRESS, q = null, onStep, guard = null }) {
@@ -2415,13 +2415,13 @@ function makePoolWallet({ chain, keys, prove, store = null, signer = null, feed 
 
 // ── the pool, on three chains ──
 // The same contracts at the same addresses on each chain; verified on each chain's explorer.
-const POOL = '0x0cFB996D3cFDD7582650c6B41cda4CB9c63C22D6';
-const ROUTER = '0x31C457cDb23F968a7BfE5295987c80C96575805F';
+const POOL = '0xca652e2e2c56Dc7d71963672E33156f8b04887e5';
+const ROUTER = '0x3552A82C84D0F2A157Fc6f740f5608b0dffbaCa6';
 const VERIFIER = '0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D';
 const L1 = { chainId: 1, key: 'ethereum', name: 'Ethereum', full: 'Ethereum', explorer: 'https://etherscan.io', relay: null, deployBlock: 26069245, confirmations: 3, gasReserve: 3n * 10n ** 15n,
     rpc: ['https://ethereum-rpc.publicnode.com', 'https://mainnet.gateway.tenderly.co', 'https://eth.drpc.org', 'https://1rpc.io/eth'] };
 const CHAINS = [
-  { chainId: 11155111, key: 'sepolia', name: 'Sepolia', full: 'Sepolia', explorer: 'https://sepolia.etherscan.io', relay: GK_API + '/relay', deployBlock: 11956945, confirmations: 2, gasReserve: 10n ** 15n,
+  { chainId: 11155111, key: 'sepolia', name: 'Sepolia', full: 'Sepolia', explorer: 'https://sepolia.etherscan.io', relay: GK_API + '/relay', deployBlock: 12224515, confirmations: 2, gasReserve: 10n ** 15n,
     rpc: ['https://ethereum-sepolia-rpc.publicnode.com', 'https://sepolia.drpc.org', 'https://sepolia.gateway.tenderly.co', 'https://1rpc.io/sepolia'] },
 ];
 // The ceremony's proving key and the circuit's witness program: 176 contributions, then a Bitcoin block as beacon.
