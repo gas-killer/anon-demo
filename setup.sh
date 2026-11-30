@@ -7,8 +7,10 @@ GK_SDK_COMMIT=v0.2.0                                    # gas-killer/solidity-sd
 
 [ -d lib/forge-std ] || git clone -q --depth 1 --branch v1.16.1 https://github.com/foundry-rs/forge-std lib/forge-std
 [ -d lib/solady ]    || git clone -q --depth 1 --branch v0.1.26 https://github.com/Vectorized/solady lib/solady
-if [ ! -d lib/solidity-sdk ]; then
-  git clone -q https://github.com/gas-killer/solidity-sdk lib/solidity-sdk
+[ -d lib/solidity-sdk ] || git clone -q https://github.com/gas-killer/solidity-sdk lib/solidity-sdk
+# An earlier setup may have left another SDK version checked out: move it to the pin.
+if [ "$(git -C lib/solidity-sdk rev-parse HEAD)" != "$(git -C lib/solidity-sdk rev-parse -q --verify "$GK_SDK_COMMIT^{commit}" || true)" ]; then
+  git -C lib/solidity-sdk fetch -q --tags origin
   git -C lib/solidity-sdk checkout -q "$GK_SDK_COMMIT"
   git -C lib/solidity-sdk submodule update -q --init --depth 1 lib/openzeppelin-contracts
 fi

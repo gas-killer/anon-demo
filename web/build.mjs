@@ -216,7 +216,7 @@ function gkReceipt(c, h) {
   Promise.all([batched(c, 'eth_getTransactionReceipt', [h]), batched(c, 'eth_getTransactionByHash', [h])]).then(([rc, tx]) => {
     if (!rc || !tx) { delete GK_RC[h]; return; }
     // verifyAndUpdate, or verifyAndUpdateTree (0xae3fe74c) for a take-in settled as a nested tree.
-    GK_RC[h] = { used: BigInt(rc.gasUsed), gk: lc(tx.input).startsWith('0x' + hex(selector('verifyAndUpdate(bytes32,uint32,bytes,uint256,bytes4,uint256,address,address[])'))) || lc(tx.input).startsWith('0xae3fe74c') };
+    GK_RC[h] = { used: BigInt(rc.gasUsed), gk: lc(tx.input).startsWith('0x' + hex(selector('verifyAndUpdate(uint32,bytes,uint256,bytes4,uint256,address,address[])'))) || lc(tx.input).startsWith('0xae3fe74c') };
     paintActivitySoon();
   }).catch(() => setTimeout(() => { delete GK_RC[h]; }, 30_000));
 }
@@ -309,7 +309,7 @@ patch('deposit through Gas Killer: signer', '  async function transact({ ins, ou
     if (r.status === 409 && r.body.stale) return 'stale';
     const p = r.body.payload;
     if (r.status !== 200 || !p) { toast(\`\${r.body.error || 'Gas Killer could not sign this shield'}. Sending it without Gas Killer instead.\`, true); return null; }
-    if (lc(p.to) !== lc(chain.pool) || BigInt(p.value) !== BigInt(tx.extAmount) || !lc(p.data).startsWith('0x82b35a01')) return null; // verifyAndUpdate
+    if (lc(p.to) !== lc(chain.pool) || BigInt(p.value) !== BigInt(tx.extAmount) || !lc(p.data).startsWith('0x57a9b002')) return null; // verifyAndUpdate(uint32,bytes,uint256,bytes4,uint256,address,address[])
     return { to: p.to, data: p.data, direct: r.body.gas?.direct ?? null };
   }
   async function transact({ ins, outs, ext = 0n`);
