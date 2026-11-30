@@ -84,6 +84,10 @@ patch('relay fee ceiling', /const MAX_RELAY_FEE = \{[^\n]*\};/, 'const MAX_RELAY
 patch('pool', "const POOL = '0x000000c2A20657CE25f2Ba99737933D031AFBEE9';", `const POOL = '${dep.pool}';`);
 patch('router', "const ROUTER = '0x0000006C96Afa6f1cD4DF8FE19bc0d8B6A6Cd7B5';", `const ROUTER = '${dep.router}';`);
 patch('verifier', "const VERIFIER = '0x000000b1c0e84CEc8AdF8278B90c4d6400DfB153';", `const VERIFIER = '${dep.verifier}';`);
+// This router has two box templates; receive boxes clone the one at deployments' receiveBoxImpl, not the router's
+// first creation (see client/patch-tacit.mjs).
+patch('receive-box template', '// The router\'s box clone (its implementation is the router\'s first CREATE) at keccak(tag ‖ npk ‖ feeBps).\n', '// The router\'s receive-box clone (of its receive-box template) at keccak(tag ‖ npk ‖ feeBps).\n');
+patch('receive-box template address', 'impl = keccak(cat([0xd6, 0x94], r, [1])).subarray(12);', `impl = unhex('${dep.receiveBoxImpl.slice(2).toLowerCase()}');`);
 patch('names read on L1', 'ownNodes(CHAINS[0])', 'ownNodes(L1)', 3);
 patch('name records written on L1', 'const k = S.key, eth = CHAINS[0];', 'const k = S.key, eth = L1;');
 // The onchain node registry lists mainnet nodes only.
