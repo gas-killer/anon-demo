@@ -20,6 +20,4 @@ if [ ! -d lib/tacit/dapp ]; then
   mkdir -p lib/tacit && cp -r "$tmp/dapp" "$tmp/worker-relay" "$tmp/LICENSE" lib/tacit/
   rm -rf "$tmp"
 fi
-# This fork's router has two box templates; teach Tacit's client where they are.
-node client/patch-tacit.mjs
 echo "lib/ ready"

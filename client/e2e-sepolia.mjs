@@ -37,7 +37,6 @@ const UNIT = BigInt(process.argv[2] || 1_000_000_000_000_000n); // 0.001 ETH
 const { loadZk } = await import('../lib/tacit/worker-relay/src/lib/evm-pool-keeper-prover.js');
 const { proveTransact, verifyTransact, vkHash } = await import('../lib/tacit/dapp/evm-pool-zk-prover.js');
 const { evmPoolKeys, makeEvmPoolWallet, jsonRpc } = await import('../lib/tacit/dapp/evm-pool-wallet.js');
-const { useDeploymentTemplates, checkBoxTemplates } = await import('./box-templates.mjs');
 
 const ART = root + 'lib/tacit/dapp/evm-pool/';
 const pin = JSON.parse(readFileSync(ART + 'pin.json', 'utf8'));
@@ -75,8 +74,6 @@ writeFileSync(keyFile, JSON.stringify({ pool: dep.pool, ...ids }, null, 1), { mo
 log(`keys saved to ${keyFile}`);
 
 const zk = await loadZk();
-useDeploymentTemplates(dep);
-await checkBoxTemplates(pub, dep); // the client must derive boxes where the router puts them
 const cfg = { chainId: 11155111, pool: dep.pool, router: dep.router, rpc: jsonRpc(RPC), deployBlock: dep.deployBlock, confirmations: 0, logChunk: 5_000 };
 const mk = (id) => makeEvmPoolWallet({ zk, keys: evmPoolKeys(zk, hexb(id)), chain: cfg, prove, signer, feed: false });
 const alice = mk(ids.alice), bob = mk(ids.bob);
