@@ -53,6 +53,9 @@ contract DeployTacitGK is Script {
         vm.serializeAddress(k, "verifier", address(verifier));
         vm.serializeAddress(k, "pool", address(pool));
         vm.serializeAddress(k, "router", address(router));
+        // The client derives receive boxes from the first and call escrows from the second (client/patch-tacit.mjs).
+        vm.serializeAddress(k, "receiveBoxImpl", router.receiveBoxImpl());
+        vm.serializeAddress(k, "boxImpl", router.boxImpl());
         vm.serializeAddress(k, "poseidonT5", POSEIDON_T5);
         vm.serializeAddress(k, "schnorrRegistry", registry);
         string memory out = vm.serializeAddress(k, "gkAvs", avs);

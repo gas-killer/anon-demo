@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qbrb8OaReHY0X4YIB03nMtbpb/G4HNAfGu2o8Cng5dk=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ljrj5MZxgHXamZISk0lggM2ZzfZXRS7rmmjD6WwLS7w=' 'wasm-unsafe-eval'; worker-src blob:; connect-src https: http://127.0.0.1:* http://localhost:*; img-src data: https://gaskiller.xyz; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>Private ETH · Gas Killer</title>
@@ -1688,9 +1688,9 @@ function checksum(a20) {
   const h = hex(a20), k = keccak(utf8(h));
   return '0x' + [...h].map((c, i) => ((k[i >> 1] >> (i % 2 ? 0 : 4)) & 15) >= 8 ? c.toUpperCase() : c).join('');
 }
-// The router's box clone (its implementation is the router's first CREATE) at keccak(tag ‖ npk ‖ feeBps).
+// The router's receive-box clone (of its receive-box template) at keccak(tag ‖ npk ‖ feeBps).
 function receiveBoxAddress(router, npk, feeBps = RECEIVE_FEE_BPS) {
-  const r = addrWord(router).subarray(12), impl = keccak(cat([0xd6, 0x94], r, [1])).subarray(12);
+  const r = addrWord(router).subarray(12), impl = unhex('82726d7d5301dbef5447b2dd57cec1e29b09e5ee');
   const init = keccak(cat(unhex('602d5f8160095f39f35f5f365f5f37365f73'), impl, unhex('5af43d5f5f3e6029573d5ffd5b3d5ff3')));
   return checksum(keccak(cat([0xff], r, keccak(cat(RECEIVE_TAG, be(npk), be(feeBps))), init)).subarray(12));
 }

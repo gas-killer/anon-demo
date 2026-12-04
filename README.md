@@ -53,6 +53,9 @@ with Gas Killer nested settlement for sweeps (`src/TacitEvmPoolRouterGK.sol`, se
 Its call policy lets a sweep's program do only what a sweep does: deploy the receive box, empty it into the router and
 deposit into the pool, as a nested frame or a plain `transact` call. Receive boxes clone their own implementation, so
 deposit boxes, wrap boxes and call escrows, which hold funds outside the pool, are out of any program's reach.
+Tacit's client derives every box from one template at the router's first creation, so `setup.sh` patches it
+(`client/patch-tacit.mjs`) to take both templates from `deployments/11155111.json`; the e2e checks both derivations
+against the router before it starts.
 Upstream's signature-approval deposits and zaps are removed: they deposit an ERC-20 or need zRouter, neither of which
 this ETH pool uses, and without them the router fits the contract size limit.
 
@@ -112,7 +115,7 @@ want the direct path for large withdrawals, or a fraud-proof window.
 | Pool (`TacitEvmPoolGK`) | [`0xca652e2e2c56Dc7d71963672E33156f8b04887e5`](https://sepolia.etherscan.io/address/0xca652e2e2c56Dc7d71963672E33156f8b04887e5#code) |
 | Router (`TacitEvmPoolRouterGK`) | [`0x3552A82C84D0F2A157Fc6f740f5608b0dffbaCa6`](https://sepolia.etherscan.io/address/0x3552A82C84D0F2A157Fc6f740f5608b0dffbaCa6#code) |
 | Box template (`TacitBoxGK`: deposit boxes, wrap boxes, call escrows) | [`0x8Cf3D26D30Cba21Ffc866BCDcFF05Acf68C1dee4`](https://sepolia.etherscan.io/address/0x8Cf3D26D30Cba21Ffc866BCDcFF05Acf68C1dee4#code) |
-| Receive-box template (`TacitBoxGK`, the router's first creation, where Tacit's client derives receive boxes from) | [`0x82726D7d5301DBeF5447B2dD57cEC1E29B09E5ee`](https://sepolia.etherscan.io/address/0x82726D7d5301DBeF5447B2dD57cEC1E29B09E5ee#code) |
+| Receive-box template (`TacitBoxGK`, receive boxes only) | [`0x82726D7d5301DBeF5447B2dD57cEC1E29B09E5ee`](https://sepolia.etherscan.io/address/0x82726D7d5301DBeF5447B2dD57cEC1E29B09E5ee#code) |
 | Verifier (ceremony) | [`0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D`](https://sepolia.etherscan.io/address/0x92fD231B28FF3C2A80788D1BCBe3e1d10E45923D#code) |
 | Gas Killer Schnorr registry | `0xC3550328D09EDC4dfda4f171fB1CE39269A2E4f0` (approval-capable, since 20 October) |
 | Gas Killer AVS | `0x0eF3c25243004C0F81Dc678c3411E619D61577ef` |
@@ -134,7 +137,7 @@ which is retired. The live router's constructor args are `(pool_ 0xca652e2e2c56D
 ## Run it
 
 ```bash
-./setup.sh                       # pinned forge-std, solady, Gas Killer SDK, Tacit client files
+./setup.sh                       # pinned forge-std, solady, Gas Killer SDK, Tacit client files (patched)
 forge test                       # upstream pool tests + the Gas Killer path
 npm install
 cp .env.example .env             # PRIVATE_KEY (funded Sepolia key), GK_API_KEY
