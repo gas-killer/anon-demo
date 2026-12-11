@@ -22,6 +22,7 @@ if (ids.pool.toLowerCase() !== dep.pool.toLowerCase()) throw new Error(`those ke
 const { loadZk } = await import('../lib/tacit/worker-relay/src/lib/evm-pool-keeper-prover.js');
 const { proveTransact } = await import('../lib/tacit/dapp/evm-pool-zk-prover.js');
 const { evmPoolKeys, makeEvmPoolWallet, jsonRpc } = await import('../lib/tacit/dapp/evm-pool-wallet.js');
+const { useDeploymentTemplates, checkBoxTemplates } = await import('./box-templates.mjs');
 const ART = root + 'lib/tacit/dapp/evm-pool/';
 const wasm = readFileSync(ART + 'transact.wasm'), zkey = readFileSync(ART + 'transact_final.zkey');
 const prove = (input) => proveTransact(input, { wasm, zkey, snarkjs });
@@ -30,6 +31,8 @@ const pub = createPublicClient({ chain: sepolia, transport: http(RPC) });
 const signer = makeGasKillerSigner({ chain: sepolia, rpcUrl: RPC, pool: dep.pool, router: dep.router, settlerKey: E('PRIVATE_KEY'), gkUrl: E('GK_ROUTER_URL', 'https://testnet.gaskiller.xyz'), gkKey: E('GK_API_KEY'), log: (m) => log('   ', m) });
 const funder = privateKeyToAccount(E('PRIVATE_KEY')).address;
 const zk = await loadZk();
+useDeploymentTemplates(dep);
+await checkBoxTemplates(pub, dep); // the client must derive boxes where the router puts them
 const cfg = { chainId: 11155111, pool: dep.pool, router: dep.router, rpc: jsonRpc(RPC), deployBlock: dep.deployBlock, confirmations: 0, logChunk: 5_000 };
 
 for (const [name, id] of Object.entries(ids)) {

@@ -185,18 +185,36 @@ contract CallPolicyTest is Test {
         assertTrue(router.receiveBoxOf(1, 100) != address(0));
     }
 
-    /// Tacit's client (lib/tacit/dapp/evm-pool-gateway.js `receiveBoxAddress`, and the page's copy) derives a receive box
-    /// from the clone of the router's nonce-1 creation at salt keccak256(abi.encode(RECEIVE_TAG, npk, feeBps)). The router
-    /// must agree, or the private ETH address the wallet shows is one the router can never sweep.
+    /// The client (lib/tacit/dapp/evm-pool-gateway.js as client/patch-tacit.mjs patches it, and the page's copy)
+    /// derives a receive box as the clone of the deployment's `receiveBoxImpl` at
+    /// keccak256(abi.encode(RECEIVE_TAG, npk, feeBps)). The router must agree, or the private ETH address the wallet
+    /// shows is one the router can never sweep.
     function test_receive_boxes_are_where_the_client_derives_them() public view {
-        address impl = vm.computeCreateAddress(address(router), 1);
-        assertEq(router.receiveBoxImpl(), impl, "the receive-box template is the router's first creation");
         uint256 npk = 12345;
         uint16 feeBps = 100;
         bytes32 salt = keccak256(abi.encode(keccak256("tacit-evm-pool-receive-box-v1"), npk, feeBps));
+        assertEq(router.receiveBoxOf(npk, feeBps), _cloneAt(router.receiveBoxImpl(), salt));
+    }
+
+    /// The client derives a call escrow as the clone of the deployment's `boxImpl` (not the receive-box template) at
+    /// keccak256(abi.encode(CALL_TAG, intent)), and binds it as a withdrawAndCall proof's recipient. The router must
+    /// agree, or withdrawAndCall reverts and a withdrawal sent straight to the pool strands its ETH.
+    function test_call_escrows_are_where_the_client_derives_them() public view {
+        TacitEvmPoolRouterGK.Call[] memory calls = new TacitEvmPoolRouterGK.Call[](1);
+        calls[0] = TacitEvmPoolRouterGK.Call(address(pool), 0, address(0), 0, false, "");
+        TacitEvmPoolRouterGK.CallIntent memory intent =
+            TacitEvmPoolRouterGK.CallIntent(calls, new address[](0), new uint256[](0), address(0), address(this), 1, 7);
+        bytes32 salt = keccak256(abi.encode(keccak256("tacit-evm-pool-call-escrow-v1"), intent));
+        address escrow = router.callEscrowOf(intent);
+        assertEq(escrow, _cloneAt(router.boxImpl(), salt));
+        assertTrue(escrow != _cloneAt(router.receiveBoxImpl(), salt), "escrows don't clone the receive-box template");
+    }
+
+    /// The router's PUSH0 clone of `impl` at `salt`.
+    function _cloneAt(address impl, bytes32 salt) internal view returns (address) {
         bytes32 initHash = keccak256(
             abi.encodePacked(hex"602d5f8160095f39f35f5f365f5f37365f73", impl, hex"5af43d5f5f3e6029573d5ffd5b3d5ff3")
         );
-        assertEq(router.receiveBoxOf(npk, feeBps), vm.computeCreate2Address(salt, initHash, address(router)));
+        return vm.computeCreate2Address(salt, initHash, address(router));
     }
 }
